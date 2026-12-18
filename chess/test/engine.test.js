@@ -25,12 +25,12 @@ test('보드 기지·배치 구역 좌표', () => {
   assert.ok(!M.inBase('white', ...Object.values(sq('e1'))));
   assert.ok(M.inBase('black', ...Object.values(sq('e15'))));
   assert.ok(M.inBase('black', ...Object.values(sq('g16'))));
-  assert.ok(M.isDeployCell('white', ...Object.values(sq('a3'))));
-  assert.ok(!M.isDeployCell('white', ...Object.values(sq('a4'))));
+  assert.ok(M.isDeployCell('white', ...Object.values(sq('a4'))));
+  assert.ok(!M.isDeployCell('white', ...Object.values(sq('a5'))));
   assert.ok(!M.isDeployCell('white', ...Object.values(sq('g1'))), '기지 칸 배치 불가');
   assert.ok(M.isDeployCell('black', ...Object.values(sq('a13'))));
   assert.ok(M.isSpecialCell('black', ...Object.values(sq('c12'))));
-  assert.ok(M.isSpecialCell('white', ...Object.values(sq('c4'))));
+  assert.ok(M.isSpecialCell('white', ...Object.values(sq('c5'))));
 });
 
 test('편성 비용·배치 검증', () => {
@@ -39,12 +39,12 @@ test('편성 비용·배치 검증', () => {
   const tooMuch = [];
   for (let i = 0; i < 16; i++) tooMuch.push(U('tank', M.FILES[i % 12] + (i < 12 ? 3 : 2)));
   assert.ok(M.validateSetup('vanilla', { units: tooMuch }, 'white').some((e) => e.includes('비용 초과')));
-  assert.ok(M.validateSetup('vanilla', { units: [U('infantry', 'a4')] }, 'white').length > 0, '경계선 밖 배치 불가');
+  assert.ok(M.validateSetup('vanilla', { units: [U('infantry', 'a5')] }, 'white').length > 0, '경계선 밖 배치 불가');
   assert.ok(M.validateSetup('vanilla', { units: [U('infantry', 'g2')] }, 'white').length > 0, '기지 배치 불가');
   assert.ok(M.validateSetup('nations', { nation: 'china', trait: 'CHN_WAVE', units: [U('tank', 'a1')] }, 'white').some((e) => e.includes('보병만')));
   const soviet = { nation: 'soviet', trait: 'SOV_PEOPLE', units: [U('infantry', 'a1')] };
   assert.ok(M.validateSetup('nations', soviet, 'white').some((e) => e.includes('6개')));
-  for (let i = 0; i < 6; i++) soviet.units.push(U('infantry', M.FILES[i] + '4', true));
+  for (let i = 0; i < 6; i++) soviet.units.push(U('infantry', M.FILES[i] + '5', true));
   assert.deepEqual(M.validateSetup('nations', soviet, 'white'), []);
 });
 
@@ -183,7 +183,7 @@ test('소련 전쟁의 신: 십자 추가 피해(적만), 인접 공격 허용·
 
 test('소련 인민의 군대: 선택 4개, 무료 보병 6개', () => {
   const units = [U('infantry', 'a1')];
-  for (let i = 0; i < 6; i++) units.push(U('infantry', M.FILES[i] + '4', true));
+  for (let i = 0; i < 6; i++) units.push(U('infantry', M.FILES[i] + '5', true));
   const s = game({ nation: 'soviet', trait: 'SOV_PEOPLE', units }, { units: [U('infantry', 'a16')] });
   assert.equal(M.maxSelect(s, 'white'), 4);
   assert.equal(M.unitsOf(s, 'white').length, 7);
@@ -192,22 +192,22 @@ test('소련 인민의 군대: 선택 4개, 무료 보병 6개', () => {
 test('일본: 보병의 본령 행동 2회 / 자돌폭뢰 즉사·자폭', () => {
   const a = game({ nation: 'japan', trait: 'JPN_INF', units: [U('infantry', 'a1')] }, { units: [U('infantry', 'a16')] });
   assert.equal(at(a, 'a1').maxActions, 2);
-  const units = [U('infantry', 'a1'), U('banzai', 'a4', true), U('banzai', 'b4', true), U('banzai', 'c4', true)];
+  const units = [U('infantry', 'a1'), U('banzai', 'a5', true), U('banzai', 'b5', true), U('banzai', 'c5', true)];
   const s = game({ nation: 'japan', trait: 'JPN_BANZAI', units }, { units: [U('tank', 'a16'), U('infantry', 'l16')], nation: 'germany', trait: 'GER_DEF' });
-  put(s, 'a16', 'a5');
-  const bz = at(s, 'a4');
+  put(s, 'a16', 'a6');
+  const bz = at(s, 'a5');
   assert.equal(bz.atk, 1);
-  M.attack(s, bz.id, at(s, 'a5').id);
-  assert.equal(at(s, 'a5'), null, 'HP 4 전차도 즉시 제거');
-  assert.equal(at(s, 'a4'), null, '자돌폭뢰도 제거');
+  M.attack(s, bz.id, at(s, 'a6').id);
+  assert.equal(at(s, 'a6'), null, 'HP 4 전차도 즉시 제거');
+  assert.equal(at(s, 'a5'), null, '자돌폭뢰도 제거');
 });
 
 test('자돌폭뢰로 마지막 유닛끼리 동시 제거 → 무승부', () => {
-  const units = [U('banzai', 'a4', true), U('banzai', 'b4', true), U('banzai', 'c4', true), U('infantry', 'l1')];
+  const units = [U('banzai', 'a5', true), U('banzai', 'b5', true), U('banzai', 'c5', true), U('infantry', 'l1')];
   const s = game({ nation: 'japan', trait: 'JPN_BANZAI', units }, { units: [U('infantry', 'a16')] });
   s.units = s.units.filter((u) => u.type === 'banzai' && u.x === 0 || u.side === 'black');
-  put(s, 'a16', 'a5');
-  M.attack(s, at(s, 'a4').id, at(s, 'a5').id);
+  put(s, 'a16', 'a6');
+  M.attack(s, at(s, 'a5').id, at(s, 'a6').id);
   assert.equal(s.winner, 'draw');
 });
 
@@ -266,23 +266,23 @@ function franceMaginot(blackUnits) {
 
 test('마지노선: 적 이동·공격·포격 차단, 프랑스는 통과', () => {
   const s = franceMaginot([U('infantry', 'a16'), U('artillery', 'b16'), U('infantry', 'l16')]);
-  put(s, 'a16', 'e5'); // 벽(4·5행 사이) 바로 위
-  put(s, 'e3', 'e4');
-  put(s, 'b16', 'e7');
+  put(s, 'a16', 'e6'); // 벽(5·6행 사이) 바로 위
+  put(s, 'e3', 'e5');
+  put(s, 'b16', 'e8');
   s.current = 'black'; s.activated = [];
   for (const u of M.unitsOf(s, 'black')) u.actionsLeft = u.maxActions;
-  const inf = at(s, 'e5');
+  const inf = at(s, 'e6');
   const moves = M.legalMoves(s, inf).map((c) => M.coordName(c.x, c.y));
-  assert.ok(!moves.includes('e4') && !moves.includes('d4') && !moves.includes('f4'));
-  assert.ok(!M.canAttackTarget(s, inf, at(s, 'e4')), '벽 너머 공격 불가');
-  assert.ok(!M.canAttackTarget(s, at(s, 'e7'), at(s, 'e4')), '포격도 차단');
-  // 모서리 대각선 c5→d4 차단
-  put(s, 'e5', 'c5');
-  assert.ok(!M.legalMoves(s, at(s, 'c5')).some((c) => M.coordName(c.x, c.y) === 'd4'));
+  assert.ok(!moves.includes('e5') && !moves.includes('d5') && !moves.includes('f5'));
+  assert.ok(!M.canAttackTarget(s, inf, at(s, 'e5')), '벽 너머 공격 불가');
+  assert.ok(!M.canAttackTarget(s, at(s, 'e8'), at(s, 'e5')), '포격도 차단');
+  // 모서리 대각선 c6→d5 차단
+  put(s, 'e6', 'c6');
+  assert.ok(!M.legalMoves(s, at(s, 'c6')).some((c) => M.coordName(c.x, c.y) === 'd5'));
   // 프랑스는 벽 너머로 공격·이동 가능
-  put(s, 'c5', 'e5');
-  assert.ok(M.canAttackTarget(s, at(s, 'e4'), at(s, 'e5')));
-  assert.ok(M.legalMoves(s, at(s, 'e4')).length > 0);
+  put(s, 'c6', 'e6');
+  assert.ok(M.canAttackTarget(s, at(s, 'e5'), at(s, 'e6')));
+  assert.ok(M.legalMoves(s, at(s, 'e5')).length > 0);
 });
 
 test('마지노선 무효화: 적이 기지 앞 두 번째 행(4행)에 진입하면 영구 무효', () => {
@@ -350,8 +350,8 @@ test('최후의 저항: 빈 칸이 없으면 기지 안 최저 HP 적 제거 / �
 });
 
 test('이탈리아 베르살리에리 능력치, 두체 실각은 이탈리아 턴 시작에 양쪽 소환', () => {
-  const s = game({ nation: 'italy', trait: 'ITA_BERS', units: [U('infantry', 'a1'), U('bersaglieri', 'a4', true)] }, { units: [U('infantry', 'a16')] });
-  const b = at(s, 'a4');
+  const s = game({ nation: 'italy', trait: 'ITA_BERS', units: [U('infantry', 'a1'), U('bersaglieri', 'a5', true)] }, { units: [U('infantry', 'a16')] });
+  const b = at(s, 'a5');
   assert.deepEqual([b.hp, b.atk, b.maxActions], [5, 2, 2]);
 
   const d = game({ nation: 'italy', trait: 'ITA_DUCE', units: [U('infantry', 'a1'), U('infantry', 'b1')] },

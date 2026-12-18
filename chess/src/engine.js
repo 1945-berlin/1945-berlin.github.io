@@ -22,13 +22,13 @@
       white: { x0: 5, x1: 7, y0: 0, y1: 1 }, // f1~h2
       black: { x0: 4, x1: 6, y0: 14, y1: 15 }, // e15~g16
     },
-    // 붉은 소환 경계선: 백색 3·4행 사이, 흑색 12·13행 사이
-    deployRows: { white: [0, 1, 2], black: [12, 13, 14, 15] },
+    // 붉은 소환 경계선: 백색 4·5행 사이, 흑색 12·13행 사이
+    deployRows: { white: [0, 1, 2, 3], black: [12, 13, 14, 15] },
     // 붉은 선 바로 앞 한 행 (특수 유닛 배치)
-    specialRow: { white: 3, black: 11 },
+    specialRow: { white: 4, black: 11 },
     // 마지노선 녹색 영역 d~i, 벽은 적 쪽 변
     maginot: {
-      white: { cells: { x0: 3, x1: 8, y: 3 }, wallY: 4, wx0: 3, wx1: 9 },
+      white: { cells: { x0: 3, x1: 8, y: 4 }, wallY: 5, wx0: 3, wx1: 9 },
       black: { cells: { x0: 3, x1: 8, y: 11 }, wallY: 11, wx0: 3, wx1: 9 },
     },
     // 마지노선 무효화: 기지 앞 두 번째 행 또는 더 가까운 행

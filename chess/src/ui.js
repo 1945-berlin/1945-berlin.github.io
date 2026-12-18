@@ -343,7 +343,7 @@
     }
     const cs = 'var(--cs)';
     const hline = (cls, Y, x0, x1) => board.appendChild(h('div', { class: 'line ' + cls, style: `top:calc(${cs} * ${M.ROWS - Y});left:calc(${cs} * ${x0});width:calc(${cs} * ${x1 - x0})` }));
-    hline('red', 3, 0, 12);
+    hline('red', 4, 0, 12);
     hline('red', 12, 0, 12);
     for (const m of opts.showMaginot || []) {
       const w = M.BOARD.maginot[m.side];
