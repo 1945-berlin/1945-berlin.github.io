@@ -226,12 +226,14 @@ function passTurns(s, n) {
   }
 }
 
-test('미국 핵 2방: 6번째 자기 턴부터, 남은 턴 표시, 2개 제거 + 십자 피해, 1회', () => {
+test('미국 핵 2방: 12번째 자기 턴부터, 남은 턴 표시, 2개 제거 + 십자 피해, 1회', () => {
   const s = game({ nation: 'usa', trait: 'USA_NUKE', units: [U('infantry', 'a1')] },
     { units: [U('tank', 'a16'), U('tank', 'b16'), U('infantry', 'k16'), U('infantry', 'l16'), U('infantry', 'j16')] });
-  assert.equal(M.abilityInfo(s, 'white').turnsLeft, 5);
-  passTurns(s, 2 * 5);
-  assert.equal(s.players.white.turnCount, 6);
+  assert.equal(M.abilityInfo(s, 'white').turnsLeft, 11);
+  passTurns(s, 2 * 10);
+  assert.equal(M.abilityInfo(s, 'white').status, 'locked', '11번째 턴엔 아직 못 씀');
+  passTurns(s, 2);
+  assert.equal(s.players.white.turnCount, 12);
   const info = M.abilityInfo(s, 'white');
   assert.equal(info.status, 'available');
   const infs = M.unitsOf(s, 'black').filter((u) => u.type === 'infantry');
@@ -249,8 +251,10 @@ test('미국 핵 2방: 6번째 자기 턴부터, 남은 턴 표시, 2개 제거 
 test('미국 거인의 기상: 포병 2개 선택 불가, 전차 4대 소환·즉시 행동', () => {
   const s = game({ nation: 'usa', trait: 'USA_GIANT', units: [U('infantry', 'a1')] },
     { units: [U('artillery', 'a16'), U('artillery', 'b16'), U('infantry', 'c16'), U('infantry', 'd16')] });
-  assert.equal(M.abilityInfo(s, 'white').turnsLeft, 4);
-  passTurns(s, 8);
+  assert.equal(M.abilityInfo(s, 'white').turnsLeft, 9);
+  passTurns(s, 18);
+  assert.equal(s.players.white.turnCount, 10);
+  assert.equal(M.abilityInfo(s, 'white').status, 'available');
   const arts = M.unitsOf(s, 'black').filter((u) => u.type === 'artillery');
   const infs = M.unitsOf(s, 'black').filter((u) => u.type === 'infantry');
   assert.throws(() => M.useGiant(s, [arts[0].id, arts[1].id, infs[0].id], []), /포병/);

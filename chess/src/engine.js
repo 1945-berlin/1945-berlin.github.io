@@ -61,8 +61,8 @@
     SOV_PEOPLE: { name: '우리는 인민의 군대', desc: '턴당 선택 가능 유닛이 5개. 게임 시작 시 무료 보병 6개를 붉은 선 바로 앞 행에 배치한다.' },
     JPN_INF: { name: '보병의 본령', desc: '모든 일본 보병의 행동 횟수가 1회에서 2회로 증가한다.' },
     JPN_BANZAI: { name: '자돌폭뢰', desc: '특수 보병 3개(HP 1, 공격력 1, 행동 2회) 지급. 공격하면 대상을 HP와 관계없이 제거하고 자신도 제거된다.' },
-    USA_NUKE: { name: '핵 2방', desc: '미국의 6번째 턴부터 1회. 보드 어디든 적 2개를 즉시 제거하고, 지정한 칸의 상하좌우 4칸에 있는 적에게 1 피해(중심 칸·대각선·아군 제외).' },
-    USA_GIANT: { name: '거인의 기상', desc: '미국의 5번째 턴부터 1회. 적 최대 3개에 1 피해(포병은 최대 1개만 선택 가능). HP 2 전차 최대 4대를 미국 기지 바깥 둘레에 소환하며 바로 행동할 수 있다.' },
+    USA_NUKE: { name: '핵 2방', desc: '미국의 12번째 턴부터 1회. 보드 어디든 적 2개를 즉시 제거하고, 지정한 칸의 상하좌우 4칸에 있는 적에게 1 피해(중심 칸·대각선·아군 제외).' },
+    USA_GIANT: { name: '거인의 기상', desc: '미국의 10번째 턴부터 1회. 적 최대 3개에 1 피해(포병은 최대 1개만 선택 가능). HP 2 전차 최대 4대를 미국 기지 바깥 둘레에 소환하며 바로 행동할 수 있다.' },
     FRA_MAGINOT: { name: '마지노선', desc: '프랑스 진영 녹색 영역의 적 쪽 변에 길이 6칸 벽. 적은 넘어 이동·공격·포격·십자 피해를 할 수 없고 프랑스는 자유롭다. 적이 프랑스 기지 앞 두 번째 행(또는 더 안쪽)에 들어오면 영구 무효.' },
     FRA_LAST: { name: '최후의 저항', desc: '1회. 빈 프랑스 기지에 적이 들어오거나 프랑스 유닛이 전멸하면 즉시 임시 턴을 얻어 HP 1 전차 3대를 기지 주변에 소환하고 그 전차들로 행동한다. 빈 칸이 없으면 기지 안 최저 HP 적을 제거하고 그 자리에 소환. 임시 턴 후에도 점령 상태거나 전멸 상태면 패배.' },
     ITA_BERS: { name: '베르살리에리', desc: '특수 보병 1개(HP 5, 공격력 2, 행동 2회) 지급. 기습: 행동 2회를 이동·공격 어떤 조합으로든 쓴다.' },
@@ -661,7 +661,7 @@
     const info = { trait, name: TRAITS[trait].name, desc: TRAITS[trait].desc, status: 'passive', usable: false, turnsLeft: null };
     const mine = state.current === side && !state.tempTurn && !state.pending && !state.winner;
     if (trait === 'USA_NUKE' || trait === 'USA_GIANT') {
-      const need = trait === 'USA_NUKE' ? 6 : 5;
+      const need = trait === 'USA_NUKE' ? 12 : 10;
       // 현재 미국 턴이면 그 턴 기준, 아니면 다음 미국 턴 기준
       const nextTurn = state.current === side ? p.turnCount : p.turnCount + 1;
       info.turnsLeft = Math.max(0, need - nextTurn);
