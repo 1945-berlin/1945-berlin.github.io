@@ -428,3 +428,12 @@ test('공격 범위 표시: 보병 인접 8칸, 포병 7×7에서 인접 제외,
   const r2 = M.attackRange(s, at(s, 'h3'));
   assert.equal(r2.length, 7 * 6 - 3 * 3 + 0, '7×7 중 보드 밖(1행 아래) 제외, 인접 3×3 제외');
 });
+
+test('중국 인민 웨이브: 붉은 선 바로 앞 한 행에도 일반 배치 가능', () => {
+  assert.ok(M.isDeployCell('white', ...Object.values(sq('a5')), 'CHN_WAVE'));
+  assert.ok(M.isDeployCell('black', ...Object.values(sq('a12')), 'CHN_WAVE'));
+  assert.ok(!M.isDeployCell('white', ...Object.values(sq('a5')), 'SOV_PEOPLE'));
+  assert.ok(!M.isDeployCell('white', ...Object.values(sq('a6')), 'CHN_WAVE'));
+  const ok = M.validateSetup('nations', { nation: 'china', trait: 'CHN_WAVE', units: [{ type: 'infantry', x: 0, y: 4 }] }, 'white');
+  assert.deepStrictEqual(ok, []);
+});

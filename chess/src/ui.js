@@ -298,12 +298,12 @@
       if (S.traySel != null && S.traySel >= tray.length) S.traySel = null;
       const sel = S.traySel != null ? tray[S.traySel] : null;
       const occupied = (x, y) => cfg.placed.find((p) => p.x === x && p.y === y);
-      const valid = (x, y) => sel && !occupied(x, y) && (sel.special ? M.isSpecialCell(side, x, y) : M.isDeployCell(side, x, y));
+      const valid = (x, y) => sel && !occupied(x, y) && (sel.special ? M.isSpecialCell(side, x, y) : M.isDeployCell(side, x, y, trait));
       const board = buildBoard({
         showMaginot: S.mode === 'nations' && trait === 'FRA_MAGINOT' ? [{ side, active: true }] : [],
         cellClass: (x, y) => {
           const c = [];
-          if (sel ? valid(x, y) : (M.isDeployCell(side, x, y))) c.push('zone');
+          if (sel ? valid(x, y) : (M.isDeployCell(side, x, y, trait))) c.push('zone');
           if (occupied(x, y) || valid(x, y)) c.push('clickable');
           return c;
         },
@@ -322,9 +322,10 @@
       const autoPlace = () => {
         for (const item of trayItems(side)) {
           for (let i = 0; i < 300; i++) {
-            const y = item.special ? M.BOARD.specialRow[side] : M.BOARD.deployRows[side][Math.floor(Math.random() * M.BOARD.deployRows[side].length)];
+            const rows = M.BOARD.deployRows[side].concat(trait === 'CHN_WAVE' ? [M.BOARD.specialRow[side]] : []);
+            const y = item.special ? M.BOARD.specialRow[side] : rows[Math.floor(Math.random() * rows.length)];
             const x = Math.floor(Math.random() * 12);
-            const ok = !occupied(x, y) && (item.special ? M.isSpecialCell(side, x, y) : M.isDeployCell(side, x, y));
+            const ok = !occupied(x, y) && (item.special ? M.isSpecialCell(side, x, y) : M.isDeployCell(side, x, y, trait));
             if (ok) { cfg.placed.push({ type: item.type, special: item.special, x, y }); break; }
           }
         }

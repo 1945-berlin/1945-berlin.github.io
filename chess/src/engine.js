@@ -69,7 +69,7 @@
     ITA_DUCE: { name: '두체 실각', desc: '이탈리아 유닛이 4개 이하이면 이탈리아의 다음 턴 시작 때 1회 발동. 양쪽 모두 자기 기지 주변 한 칸 이내에 보병 3개를 소환(공간이 부족하면 가능한 만큼).' },
     GBR_SCOTS: { name: '용감한 스코틀랜드인', desc: '1회. 자기 턴 중 언제든 사용하면 상대의 다음 턴 전체를 건너뛴다.' },
     GBR_TEA: { name: '티타임', desc: '영국 턴 시작 시 HP가 깎인 아군 하나를 골라 HP 1 회복(필수). 잔여 유닛이 4개 이하이면 발동하지 않는다.' },
-    CHN_WAVE: { name: '인민 웨이브', desc: '시작 비용 50, 보병만 편성, 모든 중국 보병 HP 1, 턴당 선택 가능 유닛 6개.' },
+    CHN_WAVE: { name: '인민 웨이브', desc: '시작 비용 50, 보병만 편성, 모든 중국 보병 HP 1, 턴당 선택 가능 유닛 6개, 붉은 선 바로 앞 한 행에도 배치 가능.' },
   };
 
   const SPECIAL_GRANTS = {
@@ -104,7 +104,8 @@
         if (inBounds(x, y) && !inBase(side, x, y)) out.push({ x, y });
     return out;
   }
-  function isDeployCell(side, x, y) {
+  function isDeployCell(side, x, y, trait) {
+    if (trait === 'CHN_WAVE' && y === BOARD.specialRow[side] && inBounds(x, y)) return true;
     return BOARD.deployRows[side].includes(y) && inBounds(x, y) && !inBase(side, x, y);
   }
   function isSpecialCell(side, x, y) {
@@ -199,7 +200,7 @@
         if (u.type === 'banzai' || u.type === 'bersaglieri') errors.push('특수 유닛은 편성할 수 없습니다.');
         if (trait === 'CHN_WAVE' && u.type !== 'infantry') errors.push('중국은 보병만 편성할 수 있습니다.');
         cost += UNIT_TYPES[u.type].cost;
-        if (!isDeployCell(side, u.x, u.y)) errors.push(coordName(u.x, u.y) + ': 일반 배치 구역이 아닙니다.');
+        if (!isDeployCell(side, u.x, u.y, trait)) errors.push(coordName(u.x, u.y) + ': 일반 배치 구역이 아닙니다.');
       }
     }
     if (cost > budget) errors.push('비용 초과: ' + cost + '/' + budget);
