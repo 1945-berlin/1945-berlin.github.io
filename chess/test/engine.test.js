@@ -416,3 +416,12 @@ test('무승부 합의와 항복', () => {
   M.surrender(t, 'white');
   assert.equal(t.winner, 'black');
 });
+
+test('공격 범위 표시: 보병 인접 8칸, 포병 7×7에서 인접 제외, 아군 칸 제외', () => {
+  const s = vanilla([U('infantry', 'b2'), U('artillery', 'h3'), U('infantry', 'c2')], [U('infantry', 'a16')]);
+  const r1 = M.attackRange(s, at(s, 'b2')).map((c) => M.coordName(c.x, c.y));
+  assert.equal(r1.length, 7, '보드 안 8칸 중 아군 c2 제외');
+  assert.ok(!r1.includes('c2'));
+  const r2 = M.attackRange(s, at(s, 'h3'));
+  assert.equal(r2.length, 7 * 6 - 3 * 3 + 0, '7×7 중 보드 밖(1행 아래) 제외, 인접 3×3 제외');
+});

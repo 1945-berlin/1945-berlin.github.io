@@ -371,6 +371,26 @@
     return true;
   }
 
+  // 공격 범위: 적이 있다면 공격할 수 있는 모든 칸 (빈 칸 포함)
+  function attackRange(state, unit) {
+    const out = [];
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const d = Math.max(Math.abs(unit.x - x), Math.abs(unit.y - y));
+        if (d === 0) continue;
+        if (unit.type === 'artillery') {
+          if (d > 3) continue;
+          if (d <= 1 && traitOf(state, unit.side) !== 'SOV_GOD') continue;
+        } else if (d !== 1) continue;
+        if (wallBlocks(state, unit.side, unit, { x, y })) continue;
+        const occ = unitAt(state, x, y);
+        if (occ && occ.side === unit.side) continue;
+        out.push({ x, y });
+      }
+    }
+    return out;
+  }
+
   function legalTargets(state, unit) {
     return state.units.filter((t) => canAttackTarget(state, unit, t));
   }
@@ -730,7 +750,7 @@
     COLS, ROWS, FILES, SIDES, BOARD, UNIT_TYPES, NATIONS, TRAITS, SPECIAL_GRANTS,
     other, coordName, inBase, baseCells, baseRing, isDeployCell, isSpecialCell,
     unitStats, maxSelect, budgetOf, unitAt, getUnit, unitsOf, traitOf, sideName,
-    validateSetup, createGame, legalMoves, legalTargets, canAttackTarget, previewAttack,
+    validateSetup, createGame, legalMoves, legalTargets, attackRange, canAttackTarget, previewAttack,
     canControl, move, attack, endTurn, canEndTurn, requiredActivations, actingSide,
     teaHeal, placeDuce, duceCells, lastStandOptions, lastStandSummon, endTempTurn,
     abilityInfo, useNuke, useGiant, giantCells, useScots, offerDraw, surrender,

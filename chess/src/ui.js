@@ -367,6 +367,7 @@
     const canAct = selU && M.canControl(g, selU);
     const moves = canAct ? M.legalMoves(g, selU) : [];
     const targets = canAct ? M.legalTargets(g, selU) : [];
+    const range = selU && !g.winner ? M.attackRange(g, selU) : [];
     const tgt = S.target != null ? M.getUnit(g, S.target) : null;
     if (S.target != null && (!tgt || !targets.includes(tgt))) S.target = null;
     const preview = S.target != null ? M.previewAttack(g, selU, tgt) : [];
@@ -400,6 +401,7 @@
         const c = [];
         const u = M.unitAt(g, x, y);
         if (selU && selU.x === x && selU.y === y) c.push('selected');
+        if (inList(range, x, y) && !ab && !pend) c.push('range');
         if (inList(moves, x, y) && !ab && !pend) c.push('move', 'clickable');
         if (u && targets.includes(u) && !ab && !pend) c.push('target', 'clickable');
         if (preview.some((p) => { const q = M.getUnit(g, p.id); return q && q.x === x && q.y === y; })) c.push('splash');
@@ -515,7 +517,7 @@
       boxes.push(h('div', { class: 'box' },
         h('h3', null, '선택: ', h('span', { class: 'chip ' + selU.side, text: sideKo(selU.side) }), ' ', M.UNIT_TYPES[selU.type].name, ' (' + M.coordName(selU.x, selU.y) + ')'),
         h('div', { text: 'HP ' + selU.hp + ' / ' + selU.maxHp + ' · 공격력 ' + selU.atk + ' · 남은 행동 ' + selU.actionsLeft + ' / ' + selU.maxActions }),
-        canAct ? h('div', { class: 'muted', text: '파란 점: 이동 가능 · 빨간 테두리: 공격 가능' }) : h('div', { class: 'muted', text: '지금 행동할 수 없는 유닛입니다.' })));
+        canAct ? h('div', { class: 'muted', text: '파란 점: 이동 가능 · 빨간 X: 공격 범위 · 빨간 테두리: 지금 공격할 수 있는 적' }) : h('div', { class: 'muted', text: '지금 행동할 수 없는 유닛입니다. 빨간 X는 이 유닛의 공격 범위입니다.' })));
     }
     if (tgt && preview.length) {
       boxes.push(h('div', { class: 'box prompt' },
