@@ -97,3 +97,19 @@ button.on { background: #f3d36b; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 60; }
 .winner { font-size: 22px; font-weight: 800; }
 @media (max-width: 900px) { :root { --cs: 30px; } .panel { width: 100%; } }
+.rules .lead { font-size: 16px; }
+.rule-sec { margin: 18px 0; }
+.rule-sec h3 { font-size: 18px; border-bottom: 2px solid #ddd; padding-bottom: 4px; }
+.rule-sec li { margin: 4px 0; line-height: 1.5; }
+.rule-flex { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.rule-flex ul { flex: 1; min-width: 260px; }
+.mini-board { --cs: 22px; }
+.mini-board .board-wrap { padding: 4px 14px 14px 18px; }
+.mini-board .files, .mini-board .ranks { font-size: 10px; }
+.mini-board .ranks { width: 16px; margin-left: -18px; }
+.cell.deploy::after { content: ""; position: absolute; inset: 1px; border: 1px dashed #234a8a; pointer-events: none; }
+.cell.special { box-shadow: inset 0 0 0 100px rgba(255, 212, 0, .45); }
+.rule-table { border-collapse: collapse; width: 100%; background: #fff; }
+.rule-table th, .rule-table td { border: 1px solid #ddd; padding: 4px 8px; text-align: center; font-size: 14px; }
+.rule-table .sym { width: 40px; height: 40px; position: relative; margin: 0 auto; }
+.card h4 { margin: 0 0 6px; }

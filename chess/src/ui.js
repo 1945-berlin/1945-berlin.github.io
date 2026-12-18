@@ -96,19 +96,87 @@
 
   function showRules() {
     const sheet = h('div', { class: 'sheet' },
-      h('h2', { text: '국가별 특성' }),
-      Object.entries(M.NATIONS).map(([key, n]) => h('div', { class: 'card', style: 'margin-bottom:8px' },
-        h('h3', { text: n.name + ' (시작 비용 ' + n.budget + ')' }),
-        n.traits.map((t) => h('div', { class: 'trait-opt' }, h('b', { text: M.TRAITS[t].name + ': ' }), M.TRAITS[t].desc)))),
-      h('h3', { text: '기본 규칙 요약' }),
-      h('ul', null,
-        h('li', { text: '보병(비용1·HP2·공1·행동1), 전차(2·3·1·2), 포병(2·1·2·1, 7×7 범위, 인접 불가).' }),
-        h('li', { text: '모든 유닛은 킹처럼 8방향 1칸 이동. 이동·공격 각각 행동 1회.' }),
-        h('li', { text: '한 턴에 서로 다른 유닛 3개를 반드시 활성화(행동 가능한 유닛이 적으면 그만큼).' }),
-        h('li', { text: '승리: 적 전멸(즉시) 또는 턴 종료 시 적 기지 점령(기지 안에 적이 없고 내 유닛만 있음).' })),
+      rulesContent(),
       h('button', { class: 'primary', onclick: () => modal.classList.add('hidden') }, '닫기'));
     modal.replaceChildren(sheet);
+    modal.scrollTop = 0;
     modal.classList.remove('hidden');
+  }
+
+  // 규칙서 본문 (시작 전 규칙서 화면과 게임 중 팝업에서 함께 사용)
+  function rulesContent() {
+    const sec = (title, ...kids) => h('section', { class: 'rule-sec' }, h('h3', { text: title }), kids);
+    const li = (...t) => h('li', null, ...t);
+    const sym = (type, side) => {
+      const st = M.UNIT_TYPES[type];
+      return h('div', { class: 'sym' }, h('div', { class: 'unit' }, unitSymbol(type, side || 'white', st.atk, st.hp)));
+    };
+    const miniBoard = h('div', { class: 'mini-board' }, boardFrame(buildBoard({
+      showMaginot: [{ side: 'white', active: true }, { side: 'black', active: true }],
+      cellClass: (x, y) => (M.isDeployCell('white', x, y) || M.isDeployCell('black', x, y) ? ['deploy'] : (M.isSpecialCell('white', x, y) || M.isSpecialCell('black', x, y)) && (x < 3 || x > 8) ? ['special'] : []),
+    })));
+    const unitRow = (type) => {
+      const t = M.UNIT_TYPES[type];
+      const range = type === 'artillery' ? '7×7 (인접 8칸 제외)' : '인접 8칸';
+      return h('tr', null, h('td', null, sym(type)), h('td', { text: t.name }), h('td', { text: type === 'banzai' || type === 'bersaglieri' ? '무료' : t.cost }),
+        h('td', { text: t.hp }), h('td', { text: t.atk }), h('td', { text: t.actions }), h('td', { text: range }));
+    };
+    return h('div', { class: 'rules' },
+      h('h2', { text: '현대전 체스 규칙서' }),
+      h('p', { class: 'lead', text: '두 사람이 번갈아 병력을 움직여, 상대 병력을 모두 없애거나 상대 기지를 점령하면 이기는 턴제 전략 게임입니다. 확률 요소는 없고 모든 공격은 반드시 명중합니다.' }),
+      sec('1. 이기는 방법',
+        h('ul', null,
+          li(h('b', { text: '전멸 승리' }), ': 상대의 마지막 유닛이 제거되는 즉시 승리합니다.'),
+          li(h('b', { text: '기지 점령 승리' }), ': 턴을 마칠 때 상대 기지(분홍색 6칸) 안에 내 유닛이 한 칸 이상 있고 상대 유닛이 하나도 없으면 승리합니다. 양쪽 기지를 모두 확인합니다.'),
+          li(h('b', { text: '무승부' }), ': 양쪽 동시 전멸, 양쪽 기지 동시 점령, 양쪽 모두 움직일 수 없는 교착, 두 사람 모두 무승부 제안 버튼을 누른 경우.'),
+          li(h('b', { text: '항복' }), ': 항복 버튼을 누른 쪽이 집니다.'))),
+      sec('2. 보드',
+        h('div', { class: 'rule-flex' }, miniBoard,
+          h('ul', null,
+            li('가로 12칸(a~l) × 세로 16칸(1~16). 백색이 아래, 흑색이 위에서 시작하며 백색이 먼저 둡니다.'),
+            li(h('b', { text: '기지' }), ': 백색 f1~h2, 흑색 e15~g16 (분홍색).'),
+            li(h('b', { text: '붉은 선' }), ': 소환 경계선. 백색은 4·5행 사이, 흑색은 12·13행 사이.'),
+            li(h('b', { text: '일반 배치 구역' }), ' (점선): 붉은 선 뒤 자기 진영, 기지 칸 제외. 백색 1~4행, 흑색 13~16행.'),
+            li(h('b', { text: '특수 배치 행' }), ' (노란 칸과 녹색 칸이 있는 행): 붉은 선 바로 앞 한 행. 국가 특성으로 받은 무료 유닛만 놓습니다.'),
+            li(h('b', { text: '녹색 영역' }), ': 프랑스가 마지노선을 고른 경우에만 나타나는 방어선 자리입니다.')))),
+      sec('3. 게임 준비',
+        h('ol', null,
+          li('게임 모드 선택: ', h('b', { text: '바닐라' }), '(국가 특성 없음, 양쪽 비용 30) 또는 ', h('b', { text: '국가 특성' }), '.'),
+          li('무작위로 뽑힌 플레이어가 백색·흑색 중 하나를 고르고, 다른 플레이어는 남은 색을 받습니다.'),
+          li('국가 특성 모드라면 각자 국가 하나와 그 국가의 특성 하나를 고릅니다. 같은 국가를 골라도 됩니다.'),
+          li('백색, 흑색 순서로 시작 비용 안에서 병력을 편성하고 배치합니다. 이때 상대 화면은 가려 주세요. 비용은 다 쓰지 않아도 됩니다.'),
+          li('양쪽 배치가 끝나면 모든 유닛이 공개되고 백색부터 시작합니다.'))),
+      sec('4. 병종',
+        h('table', { class: 'rule-table' },
+          h('thead', null, h('tr', null, ['기호', '병종', '비용', 'HP', '공격력', '행동', '공격 범위'].map((t) => h('th', { text: t })))),
+          h('tbody', null, ['infantry', 'tank', 'artillery', 'banzai', 'bersaglieri'].map(unitRow))),
+        h('p', { class: 'muted', text: '유닛 왼쪽 아래 숫자는 공격력, 오른쪽 아래 숫자는 현재 HP입니다. 흰색은 백색, 검은색은 흑색 유닛입니다. 자돌폭뢰(대전차 기호)와 베르살리에리(산악병 기호)는 국가 특성으로만 받습니다.' })),
+      sec('5. 이동과 공격',
+        h('ul', null,
+          li('모든 유닛은 체스의 킹처럼 8방향으로 한 칸 움직입니다. 다른 유닛이 있는 칸으로는 갈 수 없습니다.'),
+          li('이동 1번, 공격 1번이 각각 행동 1회를 씁니다. 행동이 2회 이상인 유닛은 이동·공격을 원하는 순서로 섞어 쓸 수 있고, 다 쓰지 않아도 됩니다.'),
+          li('공격하면 공격력만큼 상대 HP가 줄고, 0 이하가 되면 바로 제거됩니다. 공격한 유닛은 제자리에 남습니다.'),
+          li('포병은 자기를 중심으로 7×7 범위의 적을 공격합니다. 중간에 유닛이 있어도 막히지 않지만, 바로 옆 8칸은 공격할 수 없습니다.'))),
+      sec('6. 턴 진행',
+        h('ol', null,
+          li('턴이 시작되면 턴 시작 특성(티타임, 두체 실각)이 먼저 처리됩니다.'),
+          li('서로 다른 유닛을 ', h('b', { text: '반드시 3개' }), ' 골라 행동합니다 (소련 인민의 군대 4개, 중국 5개). 유닛은 처음 행동하는 순간 선택된 것으로 칩니다.'),
+          li('선택한 유닛끼리는 번갈아 움직여도 됩니다. 남은 유닛이 그보다 적거나 움직일 수 없는 유닛이 있으면 가능한 만큼만 하면 됩니다.'),
+          li('다 했으면 직접 ', h('b', { text: '턴 종료' }), ' 버튼을 누릅니다. 필요한 수만큼 활성화하기 전에는 버튼이 눌리지 않습니다.'),
+          li('턴 종료 때 기지 점령을 확인하고, 상대 턴으로 넘어갑니다.'))),
+      sec('7. 국가 특성',
+        h('p', { class: 'muted', text: '국가 특성 모드에서만 적용됩니다. 국가마다 특성 두 개 중 하나를 고릅니다(중국은 하나).' }),
+        h('div', { class: 'choice-grid' }, Object.values(M.NATIONS).map((n) => h('div', { class: 'card' },
+          h('h4', { text: n.name + ' · 시작 비용 ' + n.budget }),
+          n.traits.map((t) => h('div', { class: 'trait-opt' }, h('b', { text: M.TRAITS[t].name + ': ' }), M.TRAITS[t].desc)))))),
+      sec('8. 화면 보는 법',
+        h('ul', null,
+          li('유닛을 누르면 노란 테두리로 선택됩니다.'),
+          li(h('b', { text: '파란 점' }), ': 이동할 수 있는 칸. 눌러서 이동합니다.'),
+          li(h('b', { text: '빨간 X' }), ': 선택한 유닛의 공격 범위. 상대 유닛을 눌러도 그 유닛의 범위를 볼 수 있습니다.'),
+          li(h('b', { text: '빨간 테두리' }), ': 지금 공격할 수 있는 적. 누르면 예상 피해가 나오고 공격 버튼으로 확정합니다.'),
+          li(h('b', { text: '노란 숫자' }), ': 이번 턴에 활성화한 유닛의 남은 행동 수. 흐려진 유닛은 행동을 다 쓴 유닛입니다.'),
+          li('특수 능력은 오른쪽 패널의 버튼으로 씁니다. 상태는 사용 가능, 조건 미충족, 사용함, 발동 중으로 표시되고, 미국 능력은 남은 턴 수도 보여 줍니다.'))));
   }
 
   // ---------- 렌더 ----------
@@ -128,12 +196,21 @@
         h('div', { class: 'choice-grid' },
           modeCard('vanilla', '바닐라 모드', '국가 특성과 특수 능력 없이 기본 병종과 기본 규칙만 사용합니다. 시작 비용은 양쪽 30.'),
           modeCard('nations', '국가 특성 모드', '플레이어마다 국가 하나와 그 국가의 특성 하나를 고릅니다.')),
-        h('div', { class: 'row' }, h('button', {
-          class: 'primary big', onclick: () => {
-            S.chooser = Math.random() < 0.5 ? 'p1' : 'p2';
-            S.screen = 'color'; render();
-          },
-        }, '시작')));
+        h('div', { class: 'row' },
+          h('button', { class: 'big', onclick: () => { S.screen = 'rules'; render(); window.scrollTo(0, 0); } }, '규칙서 읽기'),
+          h('button', {
+            class: 'primary big', onclick: () => {
+              S.chooser = Math.random() < 0.5 ? 'p1' : 'p2';
+              S.screen = 'color'; render();
+            },
+          }, '게임 시작')),
+        h('p', { class: 'muted', text: '처음이라면 규칙서를 먼저 읽어 보세요. 게임 중에도 위의 규칙서 버튼으로 다시 볼 수 있어요.' }));
+    },
+    rules() {
+      return h('div', { class: 'screen' }, rulesContent(),
+        h('div', { class: 'row' },
+          h('button', { onclick: () => { S.screen = 'title'; render(); } }, '처음 화면으로'),
+          h('button', { class: 'primary big', onclick: () => { S.chooser = Math.random() < 0.5 ? 'p1' : 'p2'; S.screen = 'color'; render(); window.scrollTo(0, 0); } }, '게임 시작')));
     },
     color() {
       const name = S.names[S.chooser];
