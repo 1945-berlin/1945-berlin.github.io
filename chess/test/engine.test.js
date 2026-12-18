@@ -94,9 +94,9 @@ test('전차 행동 2회: 공격→이동, 3개 선택 제한과 중복 선택 �
   assert.throws(() => M.move(s, tank.id, 2, 2), '행동을 다 쓰면 더 행동 불가');
 });
 
-test('턴당 활성화 수: 3개를 다 쓰기 전엔 턴 종료 불가, 4번째 유닛 불가', () => {
+test('턴당 활성화 수: 4개를 다 쓰기 전엔 턴 종료 불가, 5번째 유닛 불가', () => {
   const s = vanilla(
-    [U('infantry', 'a1'), U('infantry', 'b1'), U('infantry', 'c1'), U('infantry', 'd1')],
+    [U('infantry', 'a1'), U('infantry', 'b1'), U('infantry', 'c1'), U('infantry', 'd1'), U('infantry', 'e1')],
     [U('infantry', 'a16')],
   );
   const mv = (name, to) => { const c = sq(to); M.move(s, at(s, name).id, c.x, c.y); };
@@ -104,8 +104,10 @@ test('턴당 활성화 수: 3개를 다 쓰기 전엔 턴 종료 불가, 4번째
   mv('a1', 'a2'); mv('b1', 'b2');
   assert.equal(M.canEndTurn(s), false);
   mv('c1', 'c2');
+  assert.equal(M.canEndTurn(s), false);
+  mv('d1', 'd2');
   assert.equal(M.canEndTurn(s), true);
-  assert.equal(M.canControl(s, at(s, 'd1')), false, '4번째 유닛은 선택 불가');
+  assert.equal(M.canControl(s, at(s, 'e1')), false, '5번째 유닛은 선택 불가');
   M.endTurn(s);
   assert.equal(s.current, 'black');
   // 흑색은 유닛이 1개뿐이므로 1개만 활성화하면 된다
@@ -181,11 +183,11 @@ test('소련 전쟁의 신: 십자 추가 피해(적만), 인접 공격 허용·
   assert.equal(prev2.length, 1, '인접 공격은 십자 피해 없음');
 });
 
-test('소련 인민의 군대: 선택 4개, 무료 보병 6개', () => {
+test('소련 인민의 군대: 선택 5개, 무료 보병 6개', () => {
   const units = [U('infantry', 'a1')];
   for (let i = 0; i < 6; i++) units.push(U('infantry', M.FILES[i] + '5', true));
   const s = game({ nation: 'soviet', trait: 'SOV_PEOPLE', units }, { units: [U('infantry', 'a16')] });
-  assert.equal(M.maxSelect(s, 'white'), 4);
+  assert.equal(M.maxSelect(s, 'white'), 5);
   assert.equal(M.unitsOf(s, 'white').length, 7);
 });
 
@@ -396,13 +398,14 @@ test('영국 티타임: 시작 시 필수 회복, 4개 이하이면 미발동', 
   assert.equal(small.pending, null);
 });
 
-test('중국 인민 웨이브: 비용 50, 보병 HP 1, 선택 5개', () => {
+test('중국 인민 웨이브: 비용 50, 보병 HP 1, 선택 6개', () => {
   const units = [];
   for (let i = 0; i < 12; i++) units.push(U('infantry', M.FILES[i] + '13'));
   for (let i = 0; i < 12; i++) units.push(U('infantry', M.FILES[i] + '14'));
   const s = game({ units: [U('infantry', 'a1')] }, { nation: 'china', trait: 'CHN_WAVE', units });
   assert.equal(s.players.black.budget, 50);
-  assert.equal(M.maxSelect(s, 'black'), 5);
+  assert.equal(M.maxSelect(s, 'black'), 6);
+  assert.equal(M.maxSelect(s, 'white'), 4, '일반 국가 4개');
   assert.ok(M.unitsOf(s, 'black').every((u) => u.hp === 1));
 });
 

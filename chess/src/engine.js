@@ -58,7 +58,7 @@
     GER_DEF: { name: '기동방어', desc: '모든 독일 전차의 HP가 3에서 4로 증가한다.' },
     GER_BLITZ: { name: '전격전', desc: '모든 독일 전차의 턴당 행동 횟수가 2회에서 3회로 증가한다.' },
     SOV_GOD: { name: '전쟁의 신', desc: '포병이 7×7 범위 공격 시 대상의 상하좌우 4칸에 있는 적에게 1 추가 피해(아군 제외). 포병이 인접 8칸의 적도 공격할 수 있으며, 인접 공격은 추가 피해가 없다. 마지노선은 추가 피해도 막는다.' },
-    SOV_PEOPLE: { name: '우리는 인민의 군대', desc: '턴당 선택 가능 유닛이 4개. 게임 시작 시 무료 보병 6개를 붉은 선 바로 앞 행에 배치한다.' },
+    SOV_PEOPLE: { name: '우리는 인민의 군대', desc: '턴당 선택 가능 유닛이 5개. 게임 시작 시 무료 보병 6개를 붉은 선 바로 앞 행에 배치한다.' },
     JPN_INF: { name: '보병의 본령', desc: '모든 일본 보병의 행동 횟수가 1회에서 2회로 증가한다.' },
     JPN_BANZAI: { name: '자돌폭뢰', desc: '특수 보병 3개(HP 1, 공격력 1, 행동 2회) 지급. 공격하면 대상을 HP와 관계없이 제거하고 자신도 제거된다.' },
     USA_NUKE: { name: '핵 2방', desc: '미국의 6번째 턴부터 1회. 보드 어디든 적 2개를 즉시 제거하고, 지정한 칸의 상하좌우 4칸에 있는 적에게 1 피해(중심 칸·대각선·아군 제외).' },
@@ -69,7 +69,7 @@
     ITA_DUCE: { name: '두체 실각', desc: '이탈리아 유닛이 4개 이하이면 이탈리아의 다음 턴 시작 때 1회 발동. 양쪽 모두 자기 기지 주변 한 칸 이내에 보병 3개를 소환(공간이 부족하면 가능한 만큼).' },
     GBR_SCOTS: { name: '용감한 스코틀랜드인', desc: '1회. 자기 턴 중 언제든 사용하면 상대의 다음 턴 전체를 건너뛴다.' },
     GBR_TEA: { name: '티타임', desc: '영국 턴 시작 시 HP가 깎인 아군 하나를 골라 HP 1 회복(필수). 잔여 유닛이 4개 이하이면 발동하지 않는다.' },
-    CHN_WAVE: { name: '인민 웨이브', desc: '시작 비용 50, 보병만 편성, 모든 중국 보병 HP 1, 턴당 선택 가능 유닛 5개.' },
+    CHN_WAVE: { name: '인민 웨이브', desc: '시작 비용 50, 보병만 편성, 모든 중국 보병 HP 1, 턴당 선택 가능 유닛 6개.' },
   };
 
   const SPECIAL_GRANTS = {
@@ -127,9 +127,9 @@
 
   function maxSelect(state, side) {
     const t = traitOf(state, side);
-    if (t === 'SOV_PEOPLE') return 4;
-    if (t === 'CHN_WAVE') return 5;
-    return 3;
+    if (t === 'SOV_PEOPLE') return 5;
+    if (t === 'CHN_WAVE') return 6;
+    return 4;
   }
 
   function budgetOf(mode, nation) {
