@@ -472,7 +472,7 @@
         return {
           type: u.type, side: u.side, atk: u.atk, hp: u.hp,
           spent: mine && !g.winner && u.actionsLeft === 0,
-          badge: mine && (activated || (g.tempTurn && g.tempTurn.unitId === u.id)) && u.actionsLeft > 0 ? String(u.actionsLeft) : null,
+          badge: mine && (activated || (g.tempTurn && g.tempTurn.unitIds.includes(u.id))) && u.actionsLeft > 0 ? String(u.actionsLeft) : null,
         };
       },
       cellClass: (x, y) => {
@@ -556,7 +556,7 @@
     boxes.push(h('div', { class: 'box' },
       h('div', { class: 'turn-banner' }, h('span', { class: 'chip ' + g.current, text: sideKo(g.current) }), ' ', p.name, ' 님의 턴'),
       h('div', { class: 'muted', text: '전체 ' + g.globalTurn + '턴 · ' + sideKo(g.current) + ' ' + p.turnCount + '번째 턴' }),
-      g.tempTurn ? h('div', { class: 'prompt', style: 'padding:4px;margin-top:4px', text: '최후의 저항 임시 턴: ' + sideKo(g.tempTurn.side) + ' 소환 전차만 행동합니다.' }) : null,
+      g.tempTurn ? h('div', { class: 'prompt', style: 'padding:4px;margin-top:4px', text: '최후의 저항 임시 턴: ' + sideKo(g.tempTurn.side) + ' 소환 전차들만 행동합니다.' }) : null,
       !g.tempTurn ? h('div', { text: '활성화한 유닛 ' + g.activated.length + ' / ' + M.maxSelect(g, g.current) + ' (이번 턴 필요 ' + M.requiredActivations(g) + ')' }) : null));
 
     // 대기 중인 선택
@@ -567,7 +567,8 @@
       if (pend.kind === 'duce') msg = '두체 실각: ' + sideKo(pend.queue[0].side) + '이(가) 자기 기지 주변에 보병을 놓을 칸을 고르세요. 남은 수 ' + pend.queue[0].remaining;
       if (pend.kind === 'lastStand') {
         const o = M.lastStandOptions(g);
-        msg = o.cells.length ? '최후의 저항: HP 1 전차를 소환할 칸을 고르세요 (기지와 주변 한 칸).' : '최후의 저항: 빈 칸이 없습니다. 제거할 기지 안의 최저 HP 적 유닛을 고르세요.';
+        const left = pend.remaining == null ? 3 : pend.remaining;
+        msg = o.cells.length ? '최후의 저항: HP 1 전차를 소환할 칸을 고르세요 (기지와 주변 한 칸, 남은 ' + left + '대).' : '최후의 저항: 빈 칸이 없습니다. 제거할 기지 안의 최저 HP 적 유닛을 고르세요.';
       }
       boxes.push(h('div', { class: 'box prompt' }, h('b', { text: msg })));
     }

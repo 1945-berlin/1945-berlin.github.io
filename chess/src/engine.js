@@ -64,7 +64,7 @@
     USA_NUKE: { name: '핵 2방', desc: '미국의 6번째 턴부터 1회. 보드 어디든 적 2개를 즉시 제거하고, 지정한 칸의 상하좌우 4칸에 있는 적에게 1 피해(중심 칸·대각선·아군 제외).' },
     USA_GIANT: { name: '거인의 기상', desc: '미국의 5번째 턴부터 1회. 적 최대 3개에 1 피해(포병은 최대 1개만 선택 가능). HP 2 전차 최대 4대를 미국 기지 바깥 둘레에 소환하며 바로 행동할 수 있다.' },
     FRA_MAGINOT: { name: '마지노선', desc: '프랑스 진영 녹색 영역의 적 쪽 변에 길이 6칸 벽. 적은 넘어 이동·공격·포격·십자 피해를 할 수 없고 프랑스는 자유롭다. 적이 프랑스 기지 앞 두 번째 행(또는 더 안쪽)에 들어오면 영구 무효.' },
-    FRA_LAST: { name: '최후의 저항', desc: '1회. 빈 프랑스 기지에 적이 들어오면 즉시 임시 턴을 얻어 HP 1 전차를 기지 주변에 소환하고 그 전차로 행동한다. 빈 칸이 없으면 기지 안 최저 HP 적을 제거하고 그 자리에 소환. 임시 턴 후에도 점령 상태면 패배.' },
+    FRA_LAST: { name: '최후의 저항', desc: '1회. 빈 프랑스 기지에 적이 들어오거나 프랑스 유닛이 전멸하면 즉시 임시 턴을 얻어 HP 1 전차 3대를 기지 주변에 소환하고 그 전차들로 행동한다. 빈 칸이 없으면 기지 안 최저 HP 적을 제거하고 그 자리에 소환. 임시 턴 후에도 점령 상태거나 전멸 상태면 패배.' },
     ITA_BERS: { name: '베르살리에리', desc: '특수 보병 1개(HP 5, 공격력 2, 행동 2회) 지급. 기습: 행동 2회를 이동·공격 어떤 조합으로든 쓴다.' },
     ITA_DUCE: { name: '두체 실각', desc: '이탈리아 유닛이 4개 이하이면 이탈리아의 다음 턴 시작 때 1회 발동. 양쪽 모두 자기 기지 주변 한 칸 이내에 보병 3개를 소환(공간이 부족하면 가능한 만큼).' },
     GBR_SCOTS: { name: '용감한 스코틀랜드인', desc: '1회. 자기 턴 중 언제든 사용하면 상대의 다음 턴 전체를 건너뛴다.' },
@@ -310,6 +310,17 @@
     if (state.winner) return true;
     const w = unitsOf(state, 'white').length;
     const b = unitsOf(state, 'black').length;
+    // 프랑스 최후의 저항: 아군이 전멸해도 (미사용이면) 패배 대신 발동
+    for (const fr of SIDES) {
+      if ((fr === 'white' ? w : b) !== 0) continue;
+      if (traitOf(state, fr) !== 'FRA_LAST' || state.abilityUsed[fr] || state.tempTurn || state.pending) continue;
+      const foe = other(fr);
+      if ((foe === 'white' ? w : b) === 0) { finish(state, fr, sideName(foe) + ' 전멸 (프랑스는 최후의 저항으로 버팀)'); return true; }
+      state.abilityUsed[fr] = true;
+      log(state, '최후의 저항 발동! 프랑스가 전멸했지만 임시 턴을 얻습니다.');
+      state.pending = { kind: 'lastStand', side: fr, remaining: LAST_STAND_TANKS, tanks: [] };
+      return false;
+    }
     if (w === 0 && b === 0) { finish(state, 'draw', '양쪽 동시 전멸'); return true; }
     if (b === 0) { finish(state, 'white', '흑색 전멸'); return true; }
     if (w === 0) { finish(state, 'black', '백색 전멸'); return true; }
@@ -426,7 +437,7 @@
   // 지금 이 유닛을 조작할 수 있는가
   function canControl(state, unit) {
     if (!unit || state.winner || state.pending) return false;
-    if (state.tempTurn) return unit.id === state.tempTurn.unitId && unit.actionsLeft > 0;
+    if (state.tempTurn) return state.tempTurn.unitIds.includes(unit.id) && unit.actionsLeft > 0;
     if (unit.side !== state.current) return false;
     if (unit.actionsLeft <= 0) return false;
     if (state.activated.includes(unit.id)) return true;
@@ -575,6 +586,7 @@
   }
 
   // ---- 최후의 저항 ----
+  const LAST_STAND_TANKS = 3;
   function checkLastStand(state) {
     if (state.winner || state.tempTurn || state.pending) return;
     for (const fr of SIDES) {
@@ -583,7 +595,7 @@
       if (!baseOccupiedBy(state, fr)) continue;
       state.abilityUsed[fr] = true;
       log(state, '최후의 저항 발동! 프랑스가 임시 턴을 얻습니다.');
-      state.pending = { kind: 'lastStand', side: fr };
+      state.pending = { kind: 'lastStand', side: fr, remaining: LAST_STAND_TANKS, tanks: [] };
       return;
     }
   }
@@ -609,16 +621,30 @@
       if (checkAnnihilation(state)) return state;
     }
     const tank = addUnit(state, p.side, 'tank', x, y, 'summon', { hp: 1, maxHp: 1, maxActions: 2, actionsLeft: 2 });
-    log(state, '최후의 저항: HP 1 전차 소환 ' + coordName(x, y));
-    state.pending = null;
-    state.tempTurn = { side: p.side, unitId: tank.id };
+    if (p.remaining == null) p.remaining = LAST_STAND_TANKS;
+    if (!p.tanks) p.tanks = [];
+    p.tanks.push(tank.id);
+    p.remaining -= 1;
+    log(state, '최후의 저항: HP 1 전차 소환 ' + coordName(x, y) + ' (' + p.tanks.length + '/' + LAST_STAND_TANKS + ')');
+    if (p.remaining <= 0) startLastStandTurn(state);
+    else {
+      const o = lastStandOptions(state);
+      if (!o.cells.length && !o.victims.length) startLastStandTurn(state); // 더 놓을 곳이 없으면 소환 종료
+    }
     return state;
+  }
+  function startLastStandTurn(state) {
+    const p = state.pending;
+    state.pending = null;
+    state.tempTurn = { side: p.side, unitIds: (p.tanks || []).slice() };
+    if (!state.tempTurn.unitIds.length) endTempTurn(state);
   }
   function endTempTurn(state) {
     if (!state.tempTurn) throw new Error('임시 턴이 아닙니다.');
     const fr = state.tempTurn.side;
     state.tempTurn = null;
     log(state, '최후의 저항 임시 턴 종료');
+    if (checkAnnihilation(state)) return state;
     if (baseOccupiedBy(state, fr)) {
       finish(state, other(fr), '최후의 저항 후에도 기지 점령');
       return state;

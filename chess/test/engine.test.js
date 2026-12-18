@@ -310,7 +310,12 @@ test('프랑스 최후의 저항: 빈 기지 진입 즉시 임시 턴, 전차 �
   const opt = M.lastStandOptions(s);
   assert.ok(opt.cells.length > 0);
   M.lastStandSummon(s, sq('g2').x, sq('g2').y);
+  assert.ok(!s.tempTurn, '전차 3대를 모두 놓기 전에는 임시 턴 시작 전');
+  M.lastStandSummon(s, sq('h1').x, sq('h1').y);
+  M.lastStandSummon(s, sq('e1').x, sq('e1').y);
   assert.ok(s.tempTurn);
+  assert.equal(s.tempTurn.unitIds.length, 3);
+  assert.equal(M.unitsOf(s, 'white').filter((u) => u.type === 'tank').length, 3);
   const ft = at(s, 'g2');
   assert.equal(ft.hp, 1);
   assert.equal(ft.actionsLeft, 2);
@@ -337,6 +342,10 @@ test('최후의 저항: 빈 칸이 없으면 기지 안 최저 HP 적 제거 / �
   assert.throws(() => M.lastStandSummon(s, sq('f1').x, sq('f1').y));
   M.lastStandSummon(s, sq('h2').x, sq('h2').y);
   assert.equal(at(s, 'h2').side, 'white');
+  M.lastStandSummon(s, sq('g1').x, sq('g1').y); // 남은 최저 HP 적
+  assert.ok(s.pending, '아직 1대 남음');
+  M.lastStandSummon(s, sq('f1').x, sq('f1').y);
+  assert.ok(s.tempTurn);
   M.endTempTurn(s);
   assert.equal(s.winner, null, '프랑스 전차가 기지 안에 있으므로 점령 아님');
 
@@ -346,7 +355,7 @@ test('최후의 저항: 빈 칸이 없으면 기지 안 최저 HP 적 제거 / �
   M.move(t, at(t, 'a1').id, 0, 1);
   M.endTurn(t);
   M.move(t, at(t, 'f3').id, sq('f2').x, sq('f2').y);
-  M.lastStandSummon(t, sq('i3').x, sq('i3').y);
+  for (const c of ['i3', 'e3', 'i1']) M.lastStandSummon(t, sq(c).x, sq(c).y);
   M.endTempTurn(t);
   assert.equal(t.winner, 'black');
 });
@@ -436,4 +445,33 @@ test('중국 인민 웨이브: 붉은 선 바로 앞 한 행에도 일반 배치
   assert.ok(!M.isDeployCell('white', ...Object.values(sq('a6')), 'CHN_WAVE'));
   const ok = M.validateSetup('nations', { nation: 'china', trait: 'CHN_WAVE', units: [{ type: 'infantry', x: 0, y: 4 }] }, 'white');
   assert.deepStrictEqual(ok, []);
+});
+
+test('최후의 저항: 프랑스가 전멸해도 발동, 전차 3대로 임시 턴 후 상대 턴 재개', () => {
+  const s = game({ nation: 'france', trait: 'FRA_LAST', units: [U('infantry', 'a1')] }, { units: [U('tank', 'a16'), U('infantry', 'l16')] });
+  M.move(s, at(s, 'a1').id, 0, 1);
+  M.endTurn(s);
+  const tank = put(s, 'a16', 'a3');
+  at(s, 'a2').hp = 1;
+  M.attack(s, tank.id, at(s, 'a2').id);
+  assert.equal(M.unitsOf(s, 'white').length, 0);
+  assert.equal(s.winner, null, '전멸했지만 최후의 저항으로 패배하지 않음');
+  assert.equal(s.pending.kind, 'lastStand');
+  for (const c of ['f1', 'g1', 'h1']) M.lastStandSummon(s, sq(c).x, sq(c).y);
+  assert.equal(s.tempTurn.unitIds.length, 3);
+  M.endTempTurn(s);
+  assert.equal(s.winner, null);
+  assert.equal(s.current, 'black');
+  assert.equal(s.abilityUsed.white, true);
+});
+
+test('최후의 저항: 이미 쓴 뒤 전멸하면 그대로 패배', () => {
+  const s = game({ nation: 'france', trait: 'FRA_LAST', units: [U('infantry', 'a1')] }, { units: [U('tank', 'a16'), U('infantry', 'l16')] });
+  s.abilityUsed.white = true;
+  M.move(s, at(s, 'a1').id, 0, 1);
+  M.endTurn(s);
+  const tank = put(s, 'a16', 'a3');
+  at(s, 'a2').hp = 1;
+  M.attack(s, tank.id, at(s, 'a2').id);
+  assert.equal(s.winner, 'black');
 });
