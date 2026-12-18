@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>여양고 오늘의 3D 급식판</title>
+<meta name="claude:search" content="여양고등학교 12월 18일 금요일 중식 메뉴를 스테인리스 식판 위에 3D로 담아 보여 주는 페이지입니다. 마우스 드래그나 터치로 식판을 돌려 보고 확대할 수 있고, 반찬마다 이름표와 알레르기 번호가 붙어 있습니다. 아래에는 메뉴별 알레르기 유발 식품 목록이 있습니다. 학교 급식 식단표, 3D 식판, 점심 메뉴 뷰어.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#16181b,#eef0f2);--mute:light-dark(#5d636b,#a3a9b1);--line:light-dark(#e6e7ea,#2a2e33);--acc:#ff5a36;--chip:light-dark(#fff1ec,#3a2019);--chipink:light-dark(#c2381a,#ffb19c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:28px 0 18px}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px}
+h1{font-size:clamp(32px,5vw,48px)}
+.sub{color:var(--mute);margin:8px 0 0}
+.kcal{font-family:Jua,sans-serif;font-size:clamp(26px,4vw,38px);color:var(--acc);white-space:nowrap}
+.kcal small{font-size:.5em;color:var(--mute);margin-left:4px}
+</style>
+<header><div class="wrap">
+  <div><h1>오늘의 급식판</h1><p class="sub">여양고 · 12월 18일 금요일 중식</p></div>
+  <div class="kcal">940.3<small>kcal</small></div>
+</div></header>
+
+<style>
+#stage{position:relative;height:clamp(380px,68vh,680px);background:#24282c;overflow:hidden;touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}
+#stage canvas{display:block;width:100%;height:100%}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:#c9ced4;font-weight:600}
+#tags{position:absolute;inset:0;pointer-events:none}
+.tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);background:#fff;color:#16181b;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35);will-change:transform}
+.tag::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:14px;background:#fff;transform:translateX(-50%)}
+.tag b{font-weight:600;color:#c2381a;margin-left:5px;font-size:12px}
+.tag.down{transform:translate(-50%,0)}.tag.down::after{top:auto;bottom:100%}
+.tag.cake{background:var(--acc);color:#fff}.tag.cake::after{background:var(--acc)}.tag.cake b{color:#ffe1d8}
+#tags.off{display:none}
+.bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;pointer-events:none}
+.hint{color:#dfe3e7;background:rgba(0,0,0,.45);padding:6px 12px;border-radius:999px;font-size:13px}
+.bar button{pointer-events:auto;font:600 14px "Noto Sans KR",sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:#fff;color:#16181b;cursor:pointer}
+.bar button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+<section id="stage" aria-label="3D 급식판. 드래그해서 돌려 볼 수 있습니다.">
+  <div id="load">급식판 차리는 중…</div>
+  <div id="tags"></div>
+  <div class="bar"><span class="hint">드래그로 돌리기 · 휠/핀치로 확대</span>
+    <span><button id="spin" type="button">자동 회전 끄기</button> <button id="tgl" type="button">이름표 숨기기</button></span></div>
+</section>
+
+<style>
+.menu{padding:36px 0 20px}
+.menu h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:6px}
+.menu .note{color:var(--mute);margin:0 0 18px}
+.rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 32px}
+.row{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:14px 0;border-top:1px solid var(--line)}
+.row h3{margin:0;font-size:17px;font-weight:800}
+.row h3 span{color:var(--mute);font-weight:400;font-size:13px;margin-left:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--chip);color:var(--chipink);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.none{color:var(--mute);font-size:14px}
+.dinner{margin:22px 0 0;padding:16px 18px;border-left:4px solid var(--acc);background:var(--chip)}
+footer{color:var(--mute);font-size:13px;padding:10px 0 40px}
+</style>
+<section class="menu"><div class="wrap">
+  <h2>메뉴와 알레르기</h2>
+  <p class="note">괄호 숫자는 식약처 표준 알레르기 번호예요. 번호가 없는 메뉴도 학교 표기를 꼭 다시 확인하세요.</p>
+  <div class="rows" id="rows"></div>
+  <p class="dinner"><b>석식도 있어요 · 953.4kcal</b><br>돼지갈비메추리알찜, 고추바삭치킨/샐러드, 치즈가루찐만두 등</p>
+</div></section>
+<footer><div class="wrap">출처: NEIS 교육정보 개방 포털 (2026-12-18 조회). 3D 음식 모양은 메뉴를 보고 그린 그림이라 실제 배식과 다를 수 있어요.</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const AL={1:'난류',2:'우유',3:'메밀',4:'땅콩',5:'대두',6:'밀',7:'고등어',8:'게',9:'새우',10:'돼지고기',11:'복숭아',12:'토마토',13:'아황산류',14:'호두',15:'닭고기',16:'쇠고기',17:'오징어',18:'조개류',19:'잣'};
+const M=[
+ {k:'rice',n:'친환경혼합잡곡밥',a:[5],p:[-4.6,0.5,3.4],d:1},
+ {k:'bulgogi',n:'돼지불고기',a:[5,6,10,13,16],p:[-1.5,0.5,3.4],d:1,x:'(기사) 표기 의미 확인 필요'},
+ {k:'pasta',n:'미트볼푸실리야채볶음',a:[1,2,5,6,10,12,13,15,16],p:[1.3,0.5,3.4],d:1},
+ {k:'soup',n:'한방닭곰탕',a:[5,15],p:[4.4,0.5,3.4],d:1},
+ {k:'radish',n:'무생채',a:[],p:[-4.69,0.75,-2.25]},
+ {k:'kimchi',n:'배추김치',a:[],p:[-1.56,0.75,-2.25]},
+ {k:'jeon',n:'두부계란전 · 쪽파간장',a:[1,5],p:[1.4,0.55,-2.35]},
+ {k:'tteok',n:'네모떡꼬지',a:[5,6,13],p:[4.69,0.7,-2.25]},
+ {k:'cake',n:'아이스티라미슈 컵케익',a:[1,2,5,6],p:[8.3,1.65,-1.0]}
+];
+document.getElementById('rows').innerHTML=M.map(m=>`<div class="row"><h3>${m.n}${m.a.length?`<span>(${m.a.join('.')})</span>`:''}</h3>${m.a.length?`<div class="chips">${m.a.map(i=>`<span class="chip">${AL[i]}</span>`).join('')}</div>`:'<span class="none">알레르기 번호 표시 없음</span>'}${m.x?`<span class="none">${m.x}</span>`:''}</div>`).join('');
+
+const stage=document.getElementById('stage'),tagBox=document.getElementById('tags');
+if(!window.THREE){document.getElementById('load').textContent='3D를 불러오지 못했어요. 새로고침해 주세요.';}
+else{
+const T=THREE;
+let s=20261218;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+const renderer=new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+document.getElementById('load').remove();
+const scene=new T.Scene();scene.background=new T.Color(0x24282c);scene.fog=new T.Fog(0x24282c,30,60);
+const camera=new T.PerspectiveCamera(38,1,0.1,200);camera.position.set(1,12.5,14);
+const controls=new T.OrbitControls(camera,renderer.domElement);
+controls.target.set(1,0,0);controls.enableDamping=true;controls.minDistance=6;controls.maxDistance=32;controls.maxPolarAngle=Math.PI/2.15;controls.enablePan=false;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+controls.autoRotate=!reduce;controls.autoRotateSpeed=0.7;
+
+// environment for shiny stainless
+const pm=new T.PMREMGenerator(renderer),es=new T.Scene();
+es.add(new T.Mesh(new T.SphereGeometry(50,32,16),new T.MeshBasicMaterial({color:0x4a4f55,side:T.BackSide})));
+[[0,22,0,30,1,30,3],[26,8,0,1,12,24,2],[-22,6,12,1,10,16,1.4],[0,6,-26,30,8,1,1.1]].forEach(b=>{const c=new T.Color(0xffffff).multiplyScalar(b[6]);const me=new T.Mesh(new T.BoxGeometry(b[3],b[4],b[5]),new T.MeshBasicMaterial({color:c}));me.position.set(b[0],b[1],b[2]);es.add(me)});
+scene.environment=pm.fromScene(es,0.04).texture;
+
+scene.add(new T.HemisphereLight(0xffffff,0x6b5a48,0.55));
+const sun=new T.DirectionalLight(0xfff4e6,0.9);sun.position.set(6,14,8);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:40});sun.shadow.bias=-0.0005;scene.add(sun);
+
+// table
+const wood=new T.Mesh(new T.PlaneGeometry(80,80),new T.MeshStandardMaterial({color:0xa9805a,roughness:0.75}));
+wood.rotation.x=-Math.PI/2;wood.position.y=-0.01;wood.receiveShadow=true;scene.add(wood);
+
+// tray
+const rr=(p,x0,z0,x1,z1,r)=>{const y0=-z1,y1=-z0;p.moveTo(x0+r,y0);p.lineTo(x1-r,y0);p.quadraticCurveTo(x1,y0,x1,y0+r);p.lineTo(x1,y1-r);p.quadraticCurveTo(x1,y1,x1-r,y1);p.lineTo(x0+r,y1);p.quadraticCurveTo(x0,y1,x0,y1-r);p.lineTo(x0,y0+r);p.quadraticCurveTo(x0,y0,x0+r,y0);return p};
+const outer=rr(new T.Shape(),-6.5,-4,6.5,4,0.7);
+const top=[-6.1,-2.975,0.15,3.275].map(x=>[x,-3.6,x+2.825,-0.9]);
+[...top,[-6.1,-0.5,-3.1,3.6],[-2.8,-0.5,-0.2,3.6],[0.1,-0.5,2.5,3.6]].forEach(c=>outer.holes.push(rr(new T.Path(),c[0],c[1],c[2],c[3],0.35)));
+const soupHole=new T.Path();soupHole.absarc(4.4,-1.55,1.75,0,Math.PI*2,true);outer.holes.push(soupHole);
+const steel=new T.MeshStandardMaterial({color:0xd5d9de,metalness:0.9,roughness:0.28});
+const walls=new T.Mesh(new T.ExtrudeGeometry(outer,{depth:0.42,bevelEnabled:true,bevelThickness:0.05,bevelSize:0.05,bevelSegments:3,curveSegments:24}),steel);
+walls.rotation.x=-Math.PI/2;walls.castShadow=walls.receiveShadow=true;scene.add(walls);
+const base=new T.Mesh(new T.ExtrudeGeometry(rr(new T.Shape(),-6.5,-4,6.5,4,0.7),{depth:0.08,bevelEnabled:false,curveSegments:24}),steel);
+base.rotation.x=-Math.PI/2;base.receiveShadow=true;scene.add(base);
+const Y0=0.08;
+
+const mat=(c,r=0.6,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:r,metalness:0},o));
+const add=(g,m,x,y,z,sx=1,sy=1,sz=1)=>{const me=new T.Mesh(g,m);me.position.set(x,y,z);me.scale.set(sx,sy,sz);me.castShadow=me.receiveShadow=true;scene.add(me);return me};
+const mound=(c,x,z,ax,h,az)=>add(new T.SphereGeometry(1,32,16),mat(c,0.8),x,Y0,z,ax,h,az);
+function heap(g,n,cx,cz,ax,az,h,cols,o={}){
+  const m=new T.InstancedMesh(g,mat(0xffffff,o.r??0.6),n),d=new T.Object3D(),c=new T.Color();
+  for(let i=0;i<n;i++){let u,v;do{u=R()*2-1;v=R()*2-1}while(u*u+v*v>1);
+    const hm=h*Math.pow(1-(u*u+v*v),0.7);
+    d.position.set(cx+u*ax,(o.y??Y0)+hm*((o.lo??0.55)+(1-(o.lo??0.55))*R()),cz+v*az);
+    if(o.flat)d.rotation.set((R()-.5)*o.flat,R()*6.28,(R()-.5)*o.flat);else d.rotation.set(R()*6.28,R()*6.28,R()*6.28);
+    d.scale.setScalar(o.sc?o.sc[0]+R()*(o.sc[1]-o.sc[0]):1);d.updateMatrix();m.setMatrixAt(i,d.matrix);
+    c.set(cols[Math.floor(R()*cols.length)]);c.offsetHSL(0,0,(R()-.5)*.06);m.setColorAt(i,c)}
+  m.castShadow=m.receiveShadow=true;scene.add(m);return m}
+
+// 잡곡밥
+mound(0xe6dccb,-4.6,1.55,1.3,0.7,1.8);
+const grain=new T.SphereGeometry(0.055,6,4);grain.scale(1.7,1,1);
+heap(grain,3200,-4.6,1.55,1.3,1.8,0.72,['#f4efe4','#f4efe4','#f0e8d8','#f4efe4','#4b2b3c','#c9a46a','#8b5a3c'],{lo:0.9,r:0.45});
+
+// 돼지불고기
+mound(0x5a2212,-1.5,1.55,1.15,0.28,1.85);
+heap(new T.BoxGeometry(0.58,0.045,0.38),200,-1.5,1.55,1.1,1.8,0.5,['#6e2a17','#7d3319','#5a2111','#8a3c1f'],{flat:1.6,r:0.4});
+heap(new T.TorusGeometry(0.24,0.03,6,16,Math.PI*0.7),55,-1.5,1.55,1.05,1.75,0.52,['#ecdcbb','#e2cba0'],{lo:0.7,r:0.4});
+heap(new T.CylinderGeometry(0.03,0.03,0.12,8),45,-1.5,1.55,1.0,1.7,0.56,['#4f9a35','#7cbf45'],{lo:0.85});
+
+// 미트볼푸실리
+mound(0xc2602e,1.3,1.55,1.05,0.3,1.8);
+class Helix extends T.Curve{getPoint(t,o=new T.Vector3()){return o.set(0.07*Math.cos(t*Math.PI*6),t*0.5-0.25,0.07*Math.sin(t*Math.PI*6))}}
+heap(new T.TubeGeometry(new Helix(),40,0.038,6,false),80,1.3,1.55,1.0,1.75,0.45,['#e9b44c','#e39a3c','#efc35a'],{r:0.45});
+heap(new T.SphereGeometry(0.22,16,12),14,1.3,1.55,0.85,1.55,0.5,['#5e3220','#6b3a22','#55301d'],{lo:0.8,r:0.5});
+heap(new T.BoxGeometry(0.13,0.13,0.13),45,1.3,1.55,0.95,1.7,0.5,['#5d9b3a','#e88a2a','#c92f22'],{lo:0.8,r:0.5});
+
+// 한방닭곰탕
+add(new T.CylinderGeometry(1.72,1.72,0.02,56),mat(0xeadbb0,0.15),4.4,0.37,1.55);
+for(let i=0;i<8;i++){const a=R()*6.28,r=R()*1.15;add(new T.DodecahedronGeometry(0.28),mat(0xe9d2ad,0.6),4.4+Math.cos(a)*r,0.38,1.55+Math.sin(a)*r,1.3,0.7,1).rotation.set(R(),R()*6,R())}
+for(let i=0;i<3;i++){const a=R()*6.28,r=0.5+R()*0.8;add(new T.SphereGeometry(0.13,14,10),mat(0x8e1f17,0.35),4.4+Math.cos(a)*r,0.4,1.55+Math.sin(a)*r,1,1.3,1)}
+add(new T.CylinderGeometry(0.06,0.09,0.9,10),mat(0xdcc08a,0.7),4.1,0.4,2.25).rotation.set(Math.PI/2,0,0.8);
+{const ring=new T.InstancedMesh(new T.TorusGeometry(0.07,0.025,6,12),mat(0x6fae3a,0.5),30),d=new T.Object3D();
+for(let i=0;i<30;i++){const a=R()*6.28,r=R()*1.5;d.position.set(4.4+Math.cos(a)*r,0.385,1.55+Math.sin(a)*r);d.rotation.set(Math.PI/2+(R()-.5)*.4,0,R()*6);d.updateMatrix();ring.setMatrixAt(i,d.matrix)}scene.add(ring)}
+
+// 무생채
+mound(0xd9502f,-4.69,-2.25,1.15,0.22,1.05);
+heap(new T.BoxGeometry(0.55,0.035,0.035),750,-4.69,-2.25,1.15,1.05,0.45,['#e2492c','#ee6a45','#d63c25','#f28a62'],{r:0.5});
+heap(new T.SphereGeometry(0.025,6,4),70,-4.69,-2.25,1.0,0.95,0.47,['#f5ecd5'],{lo:0.95});
+
+// 배추김치
+mound(0xb8301c,-1.56,-2.25,1.15,0.24,1.05);
+heap(new T.BoxGeometry(0.5,0.035,0.38),130,-1.56,-2.25,1.15,1.05,0.5,['#c4321d','#d0442a','#a8261a'],{flat:2.2,r:0.35});
+heap(new T.BoxGeometry(0.46,0.07,0.18),75,-1.56,-2.25,1.1,1.0,0.5,['#e9b28e','#f0c7a3','#df8e6c'],{flat:2.2,r:0.35});
+
+// 두부계란전 + 쪽파간장
+[[0.75,-3.05,.1],[1.75,-3.05,-.08],[0.75,-2.25,-.05],[1.75,-2.25,.12],[1.0,-1.45,.04]].forEach((q,i)=>{const p=add(new T.BoxGeometry(0.85,0.16,0.6),mat(0xf0bd3c,0.55),q[0],Y0+0.09+i*0.015,q[1]);p.rotation.set(q[2],(R()-.5)*.3,(R()-.5)*.12)});
+heap(new T.CylinderGeometry(0.025,0.025,0.1,8),25,1.25,-2.5,0.8,0.9,0.12,['#4f9a35','#7cbf45'],{y:Y0+0.2,lo:0.9});
+add(new T.CylinderGeometry(0.4,0.32,0.24,28),mat(0xf6f6f2,0.25),2.5,Y0+0.12,-1.4);
+add(new T.CylinderGeometry(0.34,0.34,0.01,28),mat(0x3a1d10,0.1),2.5,Y0+0.22,-1.4);
+heap(new T.CylinderGeometry(0.02,0.02,0.07,6),14,2.5,-1.4,0.25,0.25,0.01,['#6fae3a'],{y:Y0+0.235,lo:1,flat:0.3});
+
+// 네모떡꼬지
+[-3.05,-2.25,-1.45].forEach(z=>{add(new T.CylinderGeometry(0.025,0.025,2.5,8),mat(0xd8b27a,0.8),4.69,Y0+0.17,z).rotation.z=Math.PI/2;
+  for(let i=0;i<5;i++)add(new T.BoxGeometry(0.32,0.32,0.32),mat(0xb5381f,0.18),3.89+i*0.4,Y0+0.17,z).rotation.x=(R()-.5)*.2});
+heap(new T.SphereGeometry(0.022,6,4),60,4.69,-2.25,1.0,0.95,0.01,['#f5ecd5'],{y:Y0+0.34,lo:1});
+
+// 컵케익 (식판 옆)
+{const cup=add(new T.CylinderGeometry(0.75,0.58,0.85,24,1),mat(0xf3e4cc,0.7,{flatShading:true}),8.3,0.425,-1.0);
+ add(new T.SphereGeometry(0.78,32,16,0,Math.PI*2,0,Math.PI/2),mat(0x5a3626,0.95),8.3,0.85,-1.0,1,0.6,1);
+ add(new T.TorusGeometry(0.7,0.08,10,40),mat(0xfbf6ea,0.5),8.3,0.86,-1.0).rotation.x=Math.PI/2;
+ heap(new T.BoxGeometry(0.12,0.03,0.06),18,8.3,-1.0,0.4,0.4,0.01,['#2e1a12'],{y:1.3,lo:1})}
+
+// 젓가락
+[4.6,4.85].forEach((z,i)=>add(new T.CylinderGeometry(0.035,0.05,5.5,10),steel,0.2+i*0.15,0.05,z).rotation.set(0,i*0.03,Math.PI/2));
+
+// 이름표
+const tags=M.map(m=>{const e=document.createElement('div');e.className='tag'+(m.k==='cake'?' cake':'')+(m.d?' down':'');e.title=m.a.length?m.a.map(i=>AL[i]).join(', '):'알레르기 번호 표시 없음';e.textContent=m.n.split(' · ')[0];tagBox.appendChild(e);return{e,d:m.d,v:new T.Vector3(...m.p)}});
+const pv=new T.Vector3();let W=1,H=1;
+function place(){for(const t of tags){pv.copy(t.v).project(camera);if(pv.z>1){t.e.style.display='none';continue}t.e.style.display='';t.e.style.transform=`translate(${(pv.x+1)/2*W}px,${(1-pv.y)/2*H+(t.d?16:-16)}px) translate(-50%,${t.d?'0':'-100%'})`;t.e.style.zIndex=String(1000-Math.round(pv.z*1000))}}
+const ro=new ResizeObserver(()=>{W=stage.clientWidth;H=stage.clientHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.fov=W<600?50:38;camera.updateProjectionMatrix()});ro.observe(stage);
+
+const spin=document.getElementById('spin');
+const setSpin=on=>{controls.autoRotate=on;spin.textContent=on?'자동 회전 끄기':'자동 회전 켜기'};setSpin(!reduce);
+spin.addEventListener('click',()=>setSpin(!controls.autoRotate));
+controls.addEventListener('start',()=>setSpin(false));
+const tgl=document.getElementById('tgl');
+tgl.addEventListener('click',()=>{const off=tagBox.classList.toggle('off');tgl.textContent=off?'이름표 보이기':'이름표 숨기기'});
+
+(function loop(){requestAnimationFrame(loop);controls.update();renderer.render(scene,camera);place()})();
+}
+}
+</script>
+</body>
+</html>
