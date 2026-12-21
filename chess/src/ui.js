@@ -37,7 +37,7 @@
     render();
   }
   const sideKo = (s) => (s === 'white' ? '백색' : '흑색');
-  const ASSET_V = '20261221f'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
+  const ASSET_V = '20261221g'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
   const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg?v=' + ASSET_V, alt: M.TRAITS[trait].name }) : null);
   const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png?v=' + ASSET_V, alt: M.NATIONS[nation].name + ' 국기' }) : null);
 
@@ -48,7 +48,7 @@
     for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
     return el;
   }
-  function unitSymbol(type, side, atk, hp, cavalry) {
+  function unitSymbol(type, side, atk, hp, variant) {
     const fg = side === 'white' ? '#111' : '#f5f5f5';
     const bg = side === 'white' ? '#ffffff' : '#1a1a1a';
     const s = svg('svg', { viewBox: '0 0 40 40', 'aria-label': M.UNIT_TYPES[type].name });
@@ -56,8 +56,11 @@
     s.appendChild(svg('rect', { x: 5, y: 4, width: 30, height: 20, fill: bg, stroke: side === 'white' ? '#111' : '#000', 'stroke-width': 1.6 }));
     const line = (x1, y1, x2, y2) => s.appendChild(svg('line', { x1, y1, x2, y2, stroke: fg, 'stroke-width': 1.6 }));
     if (type === 'infantry' || type === 'bersaglieri') { line(5, 4, 35, 24); line(5, 24, 35, 4); }
-    if (type === 'tank' && cavalry) line(5, 24, 35, 4); // 기병: 왼쪽 아래→오른쪽 위 사선 하나
-    else if (type === 'tank') s.appendChild(svg('ellipse', { cx: 20, cy: 14, rx: 10, ry: 5.5, fill: 'none', stroke: fg, 'stroke-width': 1.6 }));
+    if (type === 'tank' && variant === 'cavalry') line(5, 24, 35, 4); // 기병: 왼쪽 아래→오른쪽 위 사선 하나
+    else if (type === 'tank' && variant === 'amphibious') { // 수륙양용 전차: 타원 + 아래 물결선
+      s.appendChild(svg('ellipse', { cx: 20, cy: 11.5, rx: 9, ry: 4.2, fill: 'none', stroke: fg, 'stroke-width': 1.6 }));
+      s.appendChild(svg('path', { d: 'M8 20 q2 -2.6 4 0 t4 0 t4 0 t4 0 t4 0 t4 0', fill: 'none', stroke: fg, 'stroke-width': 1.4 }));
+    } else if (type === 'tank') s.appendChild(svg('ellipse', { cx: 20, cy: 14, rx: 10, ry: 5.5, fill: 'none', stroke: fg, 'stroke-width': 1.6 }));
     if (type === 'artillery') s.appendChild(svg('circle', { cx: 20, cy: 14, r: 3.6, fill: fg }));
     if (type === 'banzai') { line(5, 24, 20, 4); line(20, 4, 35, 24); } // 대전차: 뒤집힌 V
     if (type === 'bersaglieri') s.appendChild(svg('polygon', { points: '15,24 20,17 25,24', fill: fg })); // 산악: 아래쪽 삼각형
@@ -437,8 +440,12 @@
 
   // ---------- AI 차례 자동 진행 ----------
   let aiTimer = null;
-  function isCavalry(u) { return S.opp === 'ai' && u.side === S.aiSide && u.type === 'tank' && !!AI.general(S.aiLevel).cavalry; }
-  function unitName(u) { return M.UNIT_TYPES[u.type].name + (isCavalry(u) ? ' (기병)' : ''); }
+  function unitVariant(u) {
+    if (S.opp !== 'ai' || u.side !== S.aiSide || u.type !== 'tank') return null;
+    const g = AI.general(S.aiLevel);
+    return g.cavalry ? 'cavalry' : g.amphibious ? 'amphibious' : null;
+  }
+  function unitName(u) { const v = unitVariant(u); return M.UNIT_TYPES[u.type].name + (v === 'cavalry' ? ' (기병)' : v === 'amphibious' ? ' (수륙양용)' : ''); }
   function isAiActing(g) { return S.opp === 'ai' && g && !g.winner && AI.actor(g) === S.aiSide; }
   function scheduleAI() {
     const g = S.game;
@@ -498,7 +505,7 @@
         const cell = h('div', { class: cls.join(' '), title: M.coordName(x, y), onclick: () => opts.onClick && opts.onClick(x, y) });
         const u = opts.unitAt && opts.unitAt(x, y);
         if (u) {
-          const wrap = h('div', { class: 'unit' + (u.spent ? ' spent' : '') }, unitSymbol(u.type, u.side, u.atk, u.hp, u.cavalry));
+          const wrap = h('div', { class: 'unit' + (u.spent ? ' spent' : '') }, unitSymbol(u.type, u.side, u.atk, u.hp, u.variant));
           if (u.badge) wrap.appendChild(h('span', { class: 'act-dot', text: u.badge }));
           cell.appendChild(wrap);
         }
@@ -556,7 +563,7 @@
         const mine = u.side === acting;
         const activated = g.activated.includes(u.id);
         return {
-          type: u.type, side: u.side, atk: u.atk, hp: u.hp, cavalry: isCavalry(u),
+          type: u.type, side: u.side, atk: u.atk, hp: u.hp, variant: unitVariant(u),
           spent: mine && !g.winner && u.actionsLeft === 0,
           badge: mine && (activated || (g.tempTurn && g.tempTurn.unitIds.includes(u.id))) && u.actionsLeft > 0 ? String(u.actionsLeft) : null,
         };

@@ -13,7 +13,7 @@
   const GENERALS = [
     { level: 1, key: 'mutaguchi', name: '무타구치 렌야', nation: 'japan', style: '"일본인은 원래 초식동물이다. 풀을 뜯어 먹으며 진격하라."', img: '1_mutaguchi', ready: true },
     { level: 2, key: 'budyonny', name: '세묜 부됸니', nation: 'soviet', trait: 'SOV_PEOPLE', style: '"전차는 쓸모없다."', img: '2_budyonny', ready: true, cavalry: true },
-    { level: 3, key: 'macarthur', name: '더글러스 맥아더', nation: 'usa', style: '', img: '3_macarthur', ready: false },
+    { level: 3, key: 'macarthur', name: '더글러스 맥아더', nation: 'usa', trait: 'USA_NUKE', style: '"노병은 죽지 않는다. 다만 사라질 뿐이다."', img: '3_macarthur', ready: true, amphibious: true },
     { level: 4, key: 'yamashita', name: '야마시타 도모유키', nation: 'japan', style: '', img: '4_yamashita', ready: false },
     { level: 5, key: 'manstein', name: '에리히 폰 만슈타인', nation: 'germany', style: '', img: '5_manstein', ready: false },
     { level: 6, key: 'yisunsin', name: '이순신', nation: null, style: '', img: '6_yisunsin', ready: false },
@@ -60,6 +60,10 @@
       roster.artillery = 1;
       roster.tank = Math.floor((budget - 2 - 6) / 2);
       roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
+    } else if (g.key === 'macarthur') {
+      roster.tank = 6;
+      roster.artillery = 3;
+      roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
     } else {
       roster.tank = 4;
       roster.artillery = 2;
@@ -72,6 +76,7 @@
     if (trait === 'CHN_WAVE') rows.unshift(M.BOARD.specialRow[side]);
     const cells = [];
     for (const y of rows) for (const x of shuffle([...Array(M.COLS).keys()], rng)) if (M.isDeployCell(side, x, y, trait)) cells.push({ x, y });
+    if (g.key === 'macarthur' && trait !== 'CHN_WAVE') return macarthurPlace(side, nation, trait, roster, cells, rng);
     // 포병은 뒤쪽, 나머지는 앞쪽
     const order = [];
     for (let i = 0; i < roster.tank; i++) order.push('tank');
@@ -99,6 +104,39 @@
         taken.add(c.x + ',' + c.y);
         units.push({ type: grant.type, x: c.x, y: c.y, special: true });
       }
+    }
+    return { nation, trait, units };
+  }
+
+  // 맥아더 배치: 기지 옆 수비 보병 3, 전차는 양 측면 앞줄, 포병은 뒤 중앙
+  function macarthurPlace(side, nation, trait, roster, cells, rng) {
+    const units = [];
+    const taken = new Set();
+    const put = (type, c, special) => { taken.add(c.x + ',' + c.y); units.push({ type, x: c.x, y: c.y, special: !!special }); };
+    const free = () => cells.filter((c) => !taken.has(c.x + ',' + c.y));
+    const myBase = M.baseCells(side);
+    const dBase = (c) => myBase.reduce((m, b) => Math.min(m, Math.max(Math.abs(b.x - c.x), Math.abs(b.y - c.y))), 99);
+    let inf = roster.infantry;
+    for (const c of shuffle(free().filter((c) => dBase(c) === 1), rng).slice(0, Math.min(3, inf))) { put('infantry', c); inf--; }
+    const frontRank = (c) => (c.y - M.BOARD.deployRows[side][0]) * fwd(side);
+    const flank = (c) => Math.min(c.x, M.COLS - 1 - c.x);
+    for (let i = 0; i < roster.tank; i++) {
+      const c = free().sort((a, b) => flank(a) - flank(b) || frontRank(b) - frontRank(a) || rng() - 0.5)[0];
+      if (c) put('tank', c);
+    }
+    for (let i = 0; i < roster.artillery; i++) {
+      const c = free().sort((a, b) => frontRank(a) - frontRank(b) || Math.abs(a.x - 5.5) - Math.abs(b.x - 5.5))[0];
+      if (c) put('artillery', c);
+    }
+    for (let i = 0; i < inf; i++) {
+      const c = free().sort((a, b) => frontRank(b) - frontRank(a) || rng() - 0.5)[0];
+      if (c) put('infantry', c);
+    }
+    const grant = trait && M.SPECIAL_GRANTS[trait];
+    if (grant) {
+      const sp = shuffle([...Array(M.COLS).keys()], rng).map((x) => ({ x, y: M.BOARD.specialRow[side] }))
+        .filter((c) => M.isSpecialCell(side, c.x, c.y) && !taken.has(c.x + ',' + c.y));
+      for (let i = 0; i < grant.count; i++) put(grant.type, sp.shift(), true);
     }
     return { nation, trait, units };
   }
@@ -229,7 +267,102 @@
     return null;
   }
 
-  const ACTS = { 1: mutaguchiAct, 2: budyonnyAct };
+  // ---------- 3단계: 더글러스 맥아더 (우회 상륙, 한 수 앞, 과신) ----------
+  const VALUE = { infantry: 2, tank: 4, artillery: 3, banzai: 2, bersaglieri: 6 };
+  const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  const MAC = { garrison: 2, overconfident: 1.4, dangerW: 0.6, density: 0.5, blunder: 0.45, window: 8 };
+
+  // 다음 상대 턴에 각 칸이 받을 수 있는 피해(대략)
+  function threatMap(state, side) {
+    const map = new Float32Array(M.COLS * M.ROWS);
+    const kill = new Uint8Array(M.COLS * M.ROWS);
+    const foe = M.other(side);
+    for (const e of M.unitsOf(state, foe)) {
+      const A = e.maxActions;
+      for (let y = 0; y < M.ROWS; y++) for (let x = 0; x < M.COLS; x++) {
+        const d = Math.max(Math.abs(e.x - x), Math.abs(e.y - y));
+        if (d === 0) continue;
+        let hits = 0;
+        if (e.type === 'artillery') {
+          const god = M.traitOf(state, foe) === 'SOV_GOD';
+          if (d <= 3 && (d >= 2 || god)) hits = 1;
+        } else if (d <= A) hits = A - (d - 1);
+        if (!hits) continue;
+        if (e.type === 'banzai') kill[y * M.COLS + x] = 1;
+        else map[y * M.COLS + x] += hits * e.atk;
+      }
+    }
+    return { at: (x, y) => map[y * M.COLS + x], kills: (x, y) => kill[y * M.COLS + x] === 1 };
+  }
+
+  function macarthurAct(state, side, rng, unitFilter) {
+    const foe = M.other(side);
+    const mine = M.unitsOf(state, side);
+    const enemies = M.unitsOf(state, foe);
+    const ctrl = mine.filter((u) => M.canControl(state, u) && (!unitFilter || unitFilter(u)));
+    if (!ctrl.length) return null;
+    const threat = threatMap(state, side);
+    const myBase = M.baseCells(side);
+    const foeBase = M.baseCells(foe);
+    const dSet = (c, set) => set.reduce((m, b) => Math.min(m, cheb(b, c)), 99);
+    const overconfident = mine.length >= enemies.length * MAC.overconfident;
+    const dangerW = overconfident ? MAC.dangerW / 2 : MAC.dangerW;
+    const raiders = enemies.filter((e) => dSet(e, myBase) <= 3);
+    const garrison = mine.filter((u) => u.type !== 'tank' && dSet(u, myBase) <= 2);
+    const danger = (u, x, y) => {
+      if (threat.kills(x, y)) return VALUE[u.type] * 2;
+      const t = threat.at(x, y) * 0.6;
+      return t >= u.hp ? VALUE[u.type] * 1.5 : t * 0.5;
+    };
+    const density = (x, y) => enemies.filter((e) => Math.max(Math.abs(e.x - x), Math.abs(e.y - y)) <= 2).length;
+    let best = null;
+    const all = [];
+    const consider = (score, act) => { all.push({ score, act }); if (!best || score > best.score) best = { score, act }; };
+    for (const u of ctrl) {
+      const bonus = state.activated.includes(u.id) ? 0.3 : 0;
+      // 공격
+      for (const t of M.legalTargets(state, u)) {
+        const dmg = u.type === 'banzai' ? t.hp : u.atk;
+        let sc = dmg >= t.hp ? VALUE[t.type] * 3 + 2 : (dmg / t.hp) * VALUE[t.type] * 1.5;
+        if (u.type === 'banzai') sc -= VALUE.banzai * 2;
+        if (raiders.includes(t)) sc += 4;
+        consider(sc + bonus + rng() * 0.1, () => M.attack(state, u.id, t.id));
+      }
+      // 이동
+      const here = danger(u, u.x, u.y);
+      const inFoeBase = M.inBase(foe, u.x, u.y);
+      const isGarrison = garrison.includes(u);
+      for (const c of M.legalMoves(state, u)) {
+        let sc = 0;
+        const prog = dSet(u, foeBase) - dSet(c, foeBase);
+        sc += prog * (u.type === 'tank' ? 1.6 : u.type === 'artillery' ? 0.4 : 1);
+        sc -= density(c.x, c.y) * MAC.density * (u.type === 'tank' ? 1 : 0.5); // 단단한 적 무리는 건너뛴다
+        sc += (here - danger(u, c.x, c.y)) * dangerW * 2;
+        if (M.inBase(foe, c.x, c.y)) sc += 6;
+        if (inFoeBase && !M.inBase(foe, c.x, c.y)) sc -= 8;
+        if (u.type === 'artillery') {
+          const near = enemies.some((e) => { const d = cheb(e, c); return d >= 2 && d <= 3; });
+          sc += near ? 1.5 : 0;
+        }
+        if (raiders.length && dSet(u, myBase) <= 5) {
+          const dr0 = dSet(u, raiders), dr1 = dSet(c, raiders);
+          sc += (dr0 - dr1) * 2.5;
+        } else if (isGarrison && !overconfident && garrison.length <= MAC.garrison + 1 && dSet(c, myBase) > 2) sc -= 10;
+        consider(sc + bonus + rng() * 0.2, () => M.move(state, u.id, c.x, c.y));
+      }
+    }
+    if (!best) return null;
+    if (best.score < 0.2 && M.canEndTurn(state) && !state.tempTurn) return null;
+    // 과신에서 오는 실수: 가끔 최선이 아닌 그럴듯한 수를 둔다
+    if (rng() < MAC.blunder) {
+      const ok = all.filter((a) => a.score > best.score - MAC.window);
+      if (ok.length) { pick(ok, rng).act(); return '작전'; }
+    }
+    best.act();
+    return '작전';
+  }
+
+  const ACTS = { 1: mutaguchiAct, 2: budyonnyAct, 3: macarthurAct };
 
   function step(state, side, level, rng) {
     rng = rng || Math.random;

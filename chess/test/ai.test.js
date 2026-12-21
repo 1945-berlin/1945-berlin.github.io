@@ -8,7 +8,7 @@ function rng(seed) { let a = seed; return () => { a = (a + 0x6D2B79F5) | 0; let 
 
 test('AI 편성·배치는 항상 규칙에 맞는다 (모든 국가·특성)', () => {
   for (const [nation, d] of Object.entries(M.NATIONS)) for (const trait of d.traits) for (const side of M.SIDES) {
-    for (const lv of [1, 2]) {
+    for (const lv of [1, 2, 3]) {
       const c = AI.makeSetup('nations', side, lv, rng(7), { nation, trait });
       assert.deepEqual(M.validateSetup('nations', c, side), [], lv + '단계 ' + nation + ' ' + trait + ' ' + side);
     }
@@ -40,6 +40,23 @@ test('부됸니(2단계): 소련 인민의 군대, 전차 위주 편성, 끝까�
     const g = M.createGame({ mode: 'nations', white: AI.makeSetup('nations', 'white', i % 2 ? 1 : 2, r), black: AI.makeSetup('nations', 'black', 2, r) });
     let steps = 0;
     while (!g.winner && steps < 8000) { const s = AI.actor(g); AI.step(g, s, s === 'black' ? 2 : (i % 2 ? 1 : 2), r); steps++; }
+    assert.ok(g.winner, '게임 ' + i + ' 미종료');
+  }
+});
+
+test('맥아더(3단계): 미국 핵 2방, 기지 옆 수비병, 하위 단계 상대로 끝까지 진행된다', () => {
+  const c = AI.makeSetup('nations', 'white', 3, rng(5));
+  assert.equal(c.nation, 'usa');
+  assert.equal(c.trait, 'USA_NUKE');
+  const base = M.baseCells('white');
+  const near = c.units.filter((u) => u.type === 'infantry' && base.some((b) => Math.max(Math.abs(b.x - u.x), Math.abs(b.y - u.y)) === 1));
+  assert.ok(near.length >= 3);
+  for (let i = 0; i < 20; i++) {
+    const r = rng(i + 900);
+    const opp = i % 2 ? 1 : 2;
+    const g = M.createGame({ mode: 'nations', white: AI.makeSetup('nations', 'white', 3, r), black: AI.makeSetup('nations', 'black', opp, r) });
+    let steps = 0;
+    while (!g.winner && steps < 8000) { const s = AI.actor(g); AI.step(g, s, s === 'white' ? 3 : opp, r); steps++; }
     assert.ok(g.winner, '게임 ' + i + ' 미종료');
   }
 });
