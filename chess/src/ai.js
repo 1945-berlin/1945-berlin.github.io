@@ -315,7 +315,7 @@
   }
 
   // 4단계 야마시타: 실수가 적고, 과신하지 않으며, 다음 행동으로 잡을 수 있는 자리를 노린다
-  const YAM = { garrison: 3, overconfident: 99, dangerW: 0.6, density: 0.3, blunder: 0.15, window: 3, setup: 1, hunt: 0.3, artMove: 3, rush: 6, artHunt: 4 };
+  const YAM = { garrison: 3, overconfident: 99, dangerW: 0.6, density: 0.3, blunder: 0.05, window: 3, setup: 1, hunt: 0.3, artMove: 3, rush: 6, artHunt: 4, look: 8, lookW: 3 };
   function macarthurAct(state, side, rng, unitFilter) { return tacticalAct(state, side, rng, unitFilter, MAC); }
   function yamashitaAct(state, side, rng, unitFilter) { return tacticalAct(state, side, rng, unitFilter, YAM); }
   function tacticalAct(state, side, rng, unitFilter, P) {
@@ -357,7 +357,7 @@
         if (raiders.includes(t)) sc += 4;
         if (P.artHunt && t.type === 'artillery') sc += P.artHunt; // 포병은 보이는 대로 먼저 잡는다
         if (P.rush && rushers.includes(t)) sc += P.rush * (dmg >= t.hp ? 2 : 1);
-        consider(sc + bonus + rng() * 0.1, () => M.attack(state, u.id, t.id));
+        consider(sc + bonus + rng() * 0.1, (st) => M.attack(st, u.id, t.id));
       }
       // 이동
       const here = danger(u, u.x, u.y);
@@ -399,16 +399,21 @@
           if (prey.length) sc += Math.max(...prey.map((e) => VALUE[e.type])) * 1.5 * P.setup;
         }
         if (u.type === 'artillery') {
-          const near = enemies.some((e) => { const d = cheb(e, c); return d >= 2 && d <= 3; });
-          sc += near ? 1.5 : 0;
-          // 이동하면 방열에 한 턴이 걸리므로, 쏠 수 있는 포병은 함부로 움직이지 않는다
+          // 움직이면 방열이 걸려 다음 자기 턴까지 못 쏜다: 적 바로 앞(2~3칸)보다
+          // 사거리 바로 바깥(4~5칸)에 자리 잡고, 적이 다가오면 쏜다
+          const dn = enemies.length ? dSet(c, enemies) : 99;
+          if (dn >= 4 && dn <= 5) sc += 1.5;
+          else if (dn >= 2 && dn <= 3) sc -= 0.5;
+          // 쏠 수 있는 포병은 함부로 움직이지 않는다
           if (P.artMove && M.artilleryReady(state, u) && enemies.some((e) => cheb(e, u) <= 5)) sc -= P.artMove;
+          // 이미 방열 중인 포병을 또 움직이면 방열이 처음부터 다시 걸린다
+          if (P.artMove && !M.artilleryReady(state, u)) sc -= P.artMove * 0.7;
         }
         if (raiders.length && dSet(u, myBase) <= 5) {
           const dr0 = dSet(u, raiders), dr1 = dSet(c, raiders);
           sc += (dr0 - dr1) * 2.5;
         } else if (isGarrison && !overconfident && garrison.length <= P.garrison + 1 && dSet(c, myBase) > 2) sc -= 10;
-        consider(sc + bonus + rng() * 0.2, () => M.move(state, u.id, c.x, c.y));
+        consider(sc + bonus + rng() * 0.2, (st) => M.move(st, u.id, c.x, c.y));
       }
     }
     if (!best) return null;
@@ -416,10 +421,50 @@
     // 과신에서 오는 실수: 가끔 최선이 아닌 그럴듯한 수를 둔다
     if (rng() < P.blunder) {
       const ok = all.filter((a) => a.score > best.score - P.window);
-      if (ok.length) { pick(ok, rng).act(); return '작전'; }
+      if (ok.length) { pick(ok, rng).act(state); return '작전'; }
     }
-    best.act();
+    // 한 수 앞 보기: 상위 후보를 실제로 둬 보고, 그 뒤 판세(병력·다음 턴 피해·기지 안전)로 다시 고른다
+    if (P.look) {
+      const top = all.slice().sort((a, b) => b.score - a.score).slice(0, P.look);
+      const log = state.log, events = state.events;
+      state.log = []; state.events = [];
+      const base = evalPos(state, side);
+      let pickA = best, pickV = -Infinity;
+      for (const a of top) {
+        const st = structuredClone(state);
+        try { a.act(st); } catch (e) { continue; }
+        const v = st.winner === side ? 1e6 : st.winner && st.winner !== 'draw' ? -1e6 : (evalPos(st, side) - base) * P.lookW + a.score;
+        if (v > pickV) { pickV = v; pickA = a; }
+      }
+      state.log = log; state.events = events;
+      pickA.act(state);
+      return '작전';
+    }
+    best.act(state);
     return '작전';
+  }
+
+  // 판세 평가: 남은 병력 가치 - 상대 다음 턴에 잃을 것으로 보이는 가치 + 기지 안전
+  function evalPos(state, side) {
+    const foe = M.other(side);
+    const mine = M.unitsOf(state, side), enemies = M.unitsOf(state, foe);
+    const worth = (u) => VALUE[u.type] * (0.5 + 0.5 * u.hp / u.maxHp);
+    let v = 0;
+    for (const u of mine) v += worth(u);
+    for (const e of enemies) v -= worth(e);
+    const threat = threatMap(state, side);
+    for (const u of mine) {
+      if (threat.kills(u.x, u.y)) { v -= VALUE[u.type] * 0.8; continue; }
+      const t = threat.at(u.x, u.y, u) * 0.6;
+      v -= t >= u.hp ? VALUE[u.type] * 0.7 : t * 0.4;
+    }
+    const myBase = M.baseCells(side);
+    const dB = (e) => myBase.reduce((m, b) => Math.min(m, cheb(b, e)), 99);
+    const inside = mine.filter((m) => M.inBase(side, m.x, m.y)).length;
+    const rush = enemies.filter((e) => dB(e) <= e.maxActions).length;
+    if (rush && inside === 0) v -= 8 + rush * 2;
+    else if (rush && inside === 1) v -= rush;
+    return v;
   }
 
   const ACTS = { 1: mutaguchiAct, 2: budyonnyAct, 3: macarthurAct, 4: yamashitaAct };
