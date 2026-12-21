@@ -405,6 +405,10 @@ test('영국 티타임: 시작 시 필수 회복, 4개 이하이면 미발동', 
   assert.equal(M.canControl(s, at(s, 'a1')), false, '회복 전에는 행동 불가');
   M.teaHeal(s, at(s, 'e1').id);
   assert.equal(at(s, 'e1').hp, 2);
+  passTurns(s, 2);
+  assert.equal(s.pending, null, '2턴에 1회: 바로 다음 자기 턴은 쉼');
+  passTurns(s, 2);
+  assert.equal(s.pending && s.pending.kind, 'tea', '그다음 자기 턴에 다시 회복');
   const small = game({ nation: 'uk', trait: 'GBR_TEA', units: [U('tank', 'a1'), U('infantry', 'b1')] }, { units: [U('infantry', 'a16')] });
   at(small, 'a1').hp = 1;
   passTurns(small, 2);

@@ -68,7 +68,7 @@
     ITA_BERS: { name: '베르살리에리', desc: '특수 보병 1개(HP 5, 공격력 2, 행동 2회) 지급. 기습: 행동 2회를 이동·공격 어떤 조합으로든 쓴다.' },
     ITA_DUCE: { name: '두체 실각', desc: '이탈리아 유닛이 4개 이하이면 이탈리아의 다음 턴 시작 때 1회 발동. 양쪽 모두 자기 기지 주변 한 칸 이내에 보병 3개를 소환(공간이 부족하면 가능한 만큼).' },
     GBR_SCOTS: { name: '용감한 스코틀랜드인', desc: '1회. 자기 턴 중 언제든 사용하면 상대의 다음 턴 전체를 건너뛴다.' },
-    GBR_TEA: { name: '티타임', desc: '영국 턴 시작 시 HP가 깎인 아군 하나를 골라 HP 1 회복(필수). 잔여 유닛이 4개 이하이면 발동하지 않는다.' },
+    GBR_TEA: { name: '티타임', desc: '영국 턴 시작 시 HP가 깎인 아군 하나를 골라 HP 1 회복(필수). 2턴에 1회: 회복한 다음 자기 턴은 쉰다. 잔여 유닛이 4개 이하이면 발동하지 않는다.' },
     CHN_WAVE: { name: '인민 웨이브', desc: '시작 비용 50, 보병만 편성, 모든 중국 보병 HP 1, 턴당 선택 가능 유닛 6개, 붉은 선 바로 앞 한 행에도 배치 가능.' },
   };
 
@@ -577,6 +577,9 @@
     const mine = unitsOf(state, side);
     if (mine.length <= 4) return;
     if (!mine.some((u) => u.hp < u.maxHp)) return;
+    // 2턴에 1회: 회복한 다음 자기 턴은 쉰다
+    const last = state.teaLast && state.teaLast[side];
+    if (last != null && state.players[side].turnCount - last < 2) return;
     state.pending = { kind: 'tea', side };
   }
 
@@ -586,6 +589,8 @@
     if (!u || u.side !== state.pending.side) throw new Error('아군 유닛을 골라야 합니다.');
     if (u.hp >= u.maxHp) throw new Error('최대 HP인 유닛은 고를 수 없습니다.');
     u.hp = Math.min(u.maxHp, u.hp + 1);
+    state.teaLast = state.teaLast || {};
+    state.teaLast[u.side] = state.players[u.side].turnCount;
     log(state, '티타임: ' + UNIT_TYPES[u.type].name + ' (' + coordName(u.x, u.y) + ') HP 1 회복');
     state.pending = null;
     checkStalemate(state);

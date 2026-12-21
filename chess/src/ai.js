@@ -66,7 +66,7 @@
       roster.tank = Math.floor((budget - 2 - 6) / 2);
       roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
     } else if (g.key === 'yamashita' || g.key === 'manstein') {
-      const plan = opts.plan || { GER_DEF: [11, 1], GER_BLITZ: [11, 1], JPN_INF: [3, 2], ITA_BERS: [6, 3] }[trait] || [6, 3];
+      const plan = opts.plan || (g.key === 'manstein' && MAN.plans[trait]) || { GER_DEF: [11, 1], GER_BLITZ: [11, 1], JPN_INF: [3, 2], ITA_BERS: [6, 3] }[trait] || [6, 3];
       roster.tank = plan[0];
       roster.artillery = plan[1];
       roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
@@ -488,7 +488,7 @@
   // 매 턴 처음에 후보 첫 수 K개마다 "내 턴 끝까지 + 상대 턴 전체"를 머릿속으로 끝까지 둬 보고,
   // 상대 응수 뒤의 판세가 가장 좋은 계획을 골라 그대로 실행한다. 실수는 하지 않는다.
   const GREEDY = Object.assign({}, YAM, { blunder: 0, look: 0 });
-  const MAN = { K: 40, myW: 0.6, foeW: 0.8, steps: 80, replan: false, siege: true, calmTurns: 3, massRatio: 0.7, bold: 0.6 };
+  const MAN = { K: 40, myW: 0.6, foeW: 0.8, steps: 80, replan: false, siege: true, calmTurns: 3, massRatio: 0.7, bold: 0.6, depth2: false, plans: {} };
   const planCache = new WeakMap();
   function greedyAct(rec, strat) {
     const P = rec || strat ? Object.assign({}, GREEDY, { rec, goal: strat ? strat.goal : null }) : GREEDY;
@@ -524,8 +524,10 @@
       }
       return x * w;
     };
-    v -= exposure(mine, threatMap(state, side), MAN.myW);
-    v += exposure(enemies, threatMap(state, foe), MAN.foeW);
+    // 다음에 움직이는 쪽의 위협이 더 현실적이다
+    const myNext = state.current === side;
+    v -= exposure(mine, threatMap(state, side), myNext ? MAN.myW : MAN.foeW);
+    v += exposure(enemies, threatMap(state, foe), myNext ? MAN.foeW : MAN.myW);
     // 기지: 내 기지는 지키고, 상대 기지는 노린다
     const base = (sd) => M.baseCells(sd);
     const dB = (u, sd) => base(sd).reduce((m, b) => Math.min(m, cheb(b, u)), 99);
@@ -604,6 +606,14 @@
       n = 0;
       while (!st.winner && actor(st) === foe && n++ < MAN.steps) {
         if (!stepWith(st, foe, GREEDY_ACT, rng)) break;
+      }
+      if (MAN.depth2) {
+        // 상대 응수 뒤 내 다음 턴까지 탐욕적으로 이어 본다
+        n = 0;
+        const nextAct = greedyAct(null, strat);
+        while (!st.winner && actor(st) === side && n++ < MAN.steps) {
+          if (!stepWith(st, side, nextAct, rng)) break;
+        }
       }
       const v = evalTurn(st, side, strat) + first.score * 0.05;
       if (v > bestV) { bestV = v; bestPlan = rec; }
