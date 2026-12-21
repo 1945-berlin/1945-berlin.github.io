@@ -559,10 +559,13 @@
       return { phase: 'storm', goal: { cells: M.baseCells(foe), units: ['tank', 'bersaglieri', 'infantry', 'banzai'], w: 2, bold: 0.85, storm: true }, evalW: 0.4 };
     }
     const arts = enemies.filter((e) => e.type === 'artillery');
-    // 약한 측면: 그쪽 적 HP 합이 작은 쪽
-    const sideHp = (f) => enemies.filter((e) => (f === 'L' ? e.x <= 3 : e.x >= 8)).reduce((t, e) => t + e.hp, 0);
-    if (!memo.flank) memo.flank = sideHp('L') <= sideHp('R') ? 'L' : 'R';
-    const fx = memo.flank === 'L' ? [0, 1, 2] : [9, 10, 11];
+    // 돌파 지점 후보: 양 측면 + (마지노선이 서 있으면) 가운데 구멍. 그 근처 적 HP 합이 가장 작은 곳
+    const lanes = { L: [0, 1, 2], R: [9, 10, 11] };
+    const mag = [state.maginot, state.maginot2].find((m) => m && m.side === foe && m.active);
+    if (mag) lanes.C = [5, 6];
+    const laneHp = (cols) => enemies.filter((e) => cols.some((x) => Math.abs(e.x - x) <= 1)).reduce((t, e) => t + e.hp + (e.type === 'artillery' ? 1 : 0), 0) / cols.length;
+    if (!memo.flank || !lanes[memo.flank]) memo.flank = Object.keys(lanes).sort((a, b) => laneHp(lanes[a]) - laneHp(lanes[b]))[0];
+    const fx = lanes[memo.flank];
     // 집결지: 측면 열에서 적 포병 사거리(3칸)와 적 유닛 2칸 밖인 가장 적에 가까운 행
     const dir = side === 'white' ? 1 : -1;
     let stageY = side === 'white' ? 4 : 11;

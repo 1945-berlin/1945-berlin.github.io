@@ -37,7 +37,7 @@
     render();
   }
   const sideKo = (s) => (s === 'white' ? '백색' : '흑색');
-  const ASSET_V = '20261221n'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
+  const ASSET_V = '20261221o'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
   const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg?v=' + ASSET_V, alt: M.TRAITS[trait].name }) : null);
   const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png?v=' + ASSET_V, alt: M.NATIONS[nation].name + ' 국기' }) : null);
 
@@ -521,8 +521,8 @@
         const cls = ['cell', (x + y) % 2 === 0 ? 'd' : 'l'];
         if (M.inBase('white', x, y) || M.inBase('black', x, y)) cls.push('base');
         for (const m of opts.showMaginot || []) {
-          const g = M.BOARD.maginot[m.side].cells;
-          if (y === g.y && x >= g.x0 && x <= g.x1) { cls.push('mag'); if (!m.active) cls.push('broken'); }
+          const g = M.BOARD.maginot[m.side];
+          if (y === g.y && g.cols.includes(x)) { cls.push('mag'); if (!m.active) cls.push('broken'); }
         }
         cls.push(...(opts.cellClass ? opts.cellClass(x, y) : []));
         const cell = h('div', { class: cls.join(' '), title: M.coordName(x, y), onclick: () => opts.onClick && opts.onClick(x, y) });
@@ -541,7 +541,7 @@
     hline('red', 12, 0, 12);
     for (const m of opts.showMaginot || []) {
       const w = M.BOARD.maginot[m.side];
-      hline('wall' + (m.active ? '' : ' broken'), w.wallY, w.wx0, w.wx1);
+      for (const [x0, x1] of w.segs) hline('wall' + (m.active ? '' : ' broken'), w.wallY, x0, x1);
     }
     return board;
   }

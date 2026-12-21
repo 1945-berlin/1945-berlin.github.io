@@ -26,12 +26,12 @@
     deployRows: { white: [0, 1, 2, 3], black: [12, 13, 14, 15] },
     // 붉은 선 바로 앞 한 행 (특수 유닛 배치)
     specialRow: { white: 4, black: 11 },
-    // 마지노선 녹색 영역 d~i, 벽은 적 쪽 변
+    // 마지노선 녹색 영역 d·e, h·i (2026-12-21: 가운데 f·g 2칸은 뚫림), 벽은 적 쪽 변
     maginot: {
-      white: { cells: { x0: 3, x1: 8, y: 4 }, wallY: 5, wx0: 3, wx1: 9 },
-      black: { cells: { x0: 3, x1: 8, y: 11 }, wallY: 11, wx0: 3, wx1: 9 },
+      white: { cols: [3, 4, 7, 8], y: 4, wallY: 5, segs: [[3, 5], [7, 9]] },
+      black: { cols: [3, 4, 7, 8], y: 11, wallY: 11, segs: [[3, 5], [7, 9]] },
     },
-    // 마지노선 무효화: 기지 앞 두 번째 행 또는 더 가까운 행
+    // 마지노선 무효화: 적이 프랑스 붉은 선을 넘어(배치 구역 안으로) 들어오는 순간
     maginotBreak: { white: (y) => y <= 3, black: (y) => y >= 12 },
   };
 
@@ -63,7 +63,7 @@
     JPN_BANZAI: { name: '자돌폭뢰', desc: '특수 보병 3개(HP 1, 공격력 1, 행동 2회) 지급. 공격하면 대상을 HP와 관계없이 제거하고 자신도 제거된다.' },
     USA_NUKE: { name: '핵 2방', desc: '미국의 12번째 턴부터 1회. 보드 어디든 적 2개를 즉시 제거하고, 지정한 칸의 상하좌우 4칸에 있는 적에게 1 피해(중심 칸·대각선·아군 제외).' },
     USA_GIANT: { name: '거인의 기상', desc: '미국의 10번째 턴부터 1회. 적 최대 3개에 1 피해(포병은 최대 1개만 선택 가능). HP 2 전차 최대 4대를 미국 기지 바깥 둘레에 소환하며 바로 행동할 수 있다.' },
-    FRA_MAGINOT: { name: '마지노선', desc: '프랑스 진영 녹색 영역의 적 쪽 변에 길이 6칸 벽. 적은 넘어 이동·공격·포격·십자 피해를 할 수 없고 프랑스는 자유롭다. 적이 프랑스 기지 앞 두 번째 행(또는 더 안쪽)에 들어오면 영구 무효.' },
+    FRA_MAGINOT: { name: '마지노선', desc: '프랑스 진영 녹색 영역의 적 쪽 변에 벽(d·e, h·i 2칸씩, 가운데 f·g는 뚫림). 적은 벽을 넘어 이동·공격·포격·십자 피해를 할 수 없고 프랑스는 자유롭다. 적이 프랑스 붉은 선을 넘어오는 순간 영구 무효가 되고, 녹색 영역 안의 프랑스 병력은 증발한다.' },
     FRA_LAST: { name: '최후의 저항', desc: '1회. 빈 프랑스 기지에 적이 들어오거나 프랑스 유닛이 전멸하면 즉시 임시 턴을 얻어 HP 1 전차 3대를 기지 주변에 소환하고 그 전차들로 행동한다. 빈 칸이 없으면 기지 안 최저 HP 적을 제거하고 그 자리에 소환. 임시 턴 후에도 점령 상태거나 전멸 상태면 패배.' },
     ITA_BERS: { name: '베르살리에리', desc: '특수 보병 1개(HP 5, 공격력 2, 행동 2회) 지급. 기습: 행동 2회를 이동·공격 어떤 조합으로든 쓴다.' },
     ITA_DUCE: { name: '두체 실각', desc: '이탈리아 유닛이 4개 이하이면 이탈리아의 다음 턴 시작 때 1회 발동. 양쪽 모두 자기 기지 주변 한 칸 이내에 보병 3개를 소환(공간이 부족하면 가능한 만큼).' },
@@ -286,7 +286,7 @@
     if ((ay - W) * (by - W) >= 0) return false;
     const t = (W - ay) / (by - ay);
     const X = a.x + 0.5 + t * (b.x - a.x);
-    return X >= w.wx0 - 1e-9 && X <= w.wx1 + 1e-9;
+    return w.segs.some(([x0, x1]) => X >= x0 - 1e-9 && X <= x1 + 1e-9);
   }
   function wallBlocks(state, side, a, b) {
     return walls(state).some((m) => m.side !== side && crossesWallOf(m, a, b));
@@ -299,6 +299,15 @@
         m.active = false;
         m.broken = true;
         log(state, (m.side === 'white' ? '백색' : '흑색') + ' 마지노선이 무효화되었습니다 (영구).');
+        // 마지노선(녹색 영역) 안에 있던 프랑스 병력은 증발한다
+        const g = BOARD.maginot[m.side];
+        const gone = state.units.filter((u) => u.side === m.side && u.y === g.y && g.cols.includes(u.x));
+        for (const u of gone) log(state, '마지노선 붕괴: ' + UNIT_TYPES[u.type].name + ' 증발 (' + coordName(u.x, u.y) + ')');
+        if (gone.length) {
+          state.units = state.units.filter((u) => !gone.includes(u));
+          state.events.push({ kind: 'maginotCollapse', side: m.side, count: gone.length });
+          checkAnnihilation(state);
+        }
       }
     }
   }

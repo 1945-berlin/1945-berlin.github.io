@@ -291,7 +291,7 @@ test('마지노선: 적 이동·공격·포격 차단, 프랑스는 통과', () 
   assert.ok(M.legalMoves(s, at(s, 'e5')).length > 0);
 });
 
-test('마지노선 무효화: 적이 기지 앞 두 번째 행(4행)에 진입하면 영구 무효', () => {
+test('마지노선 무효화: 적이 붉은 선을 넘어 4행에 들어오는 순간 영구 무효', () => {
   const s = franceMaginot([U('infantry', 'a16'), U('infantry', 'l16')]);
   put(s, 'a16', 'b5');
   M.move(s, at(s, 'e3').id, sq('e2').x, sq('e2').y);
@@ -528,4 +528,29 @@ test('장군 특수 능력(지휘): 자기 턴 10번째마다 그 턴만 선택 
   const n = M.createGame({ mode: 'vanilla', white: { units: [U('infantry', 'a1')] }, black: { units: [U('infantry', 'a16')] } });
   n.players.white.turnCount = 10;
   assert.equal(M.maxSelect(n, 'white'), 4, '능력이 없으면 그대로');
+});
+
+test('마지노선 가운데 f·g 2칸은 뚫려 있고, d·e·h·i 벽은 막는다 (모서리 대각선도 차단)', () => {
+  const s = franceMaginot([U('infantry', 'a16'), U('infantry', 'l16')]);
+  const a = put(s, 'a16', 'f6');
+  const b = put(s, 'l16', 'e6');
+  s.current = 'black'; s.activated = [];
+  const canGo = (u, to) => M.legalMoves(s, u).some((c) => c.x === sq(to).x && c.y === sq(to).y);
+  assert.ok(canGo(a, 'f5'), '구멍(f)으로 통과');
+  assert.ok(canGo(a, 'g5'), '구멍 안 대각선');
+  assert.ok(!canGo(a, 'e5'), 'f→e 대각선은 벽 끝 모서리라 차단');
+  assert.ok(!canGo(b, 'e5'), 'e열 벽');
+  assert.ok(!canGo(b, 'd5'), 'd열 벽');
+});
+
+test('마지노선 붕괴: 녹색 영역 안의 프랑스 병력은 증발', () => {
+  const s = game({ nation: 'france', trait: 'FRA_MAGINOT', units: [U('infantry', 'e3'), U('artillery', 'a1'), U('infantry', 'k3')] }, { units: [U('infantry', 'a16'), U('infantry', 'l16')] });
+  const inGreen = put(s, 'e3', 'd5');
+  const inHole = put(s, 'k3', 'f5'); // 뚫린 칸은 녹색 영역이 아님
+  s.current = 'black'; s.activated = [];
+  put(s, 'a16', 'a5');
+  M.move(s, at(s, 'a5').id, sq('a4').x, sq('a4').y);
+  assert.equal(s.maginot.active, false);
+  assert.ok(!s.units.includes(inGreen), '녹색 영역 보병 증발');
+  assert.ok(s.units.includes(inHole));
 });
