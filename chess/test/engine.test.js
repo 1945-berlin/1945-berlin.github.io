@@ -66,7 +66,7 @@ test('보병 공격, 확정 피해, 공격자는 제자리, HP 0이면 제거', 
   assert.equal(a.actionsLeft, 0);
 });
 
-test('포병: 7×7 범위, 인접 불가, 차단 없음, 피해 2', () => {
+test('포병: 7×7 범위, 인접 불가, 차단 없음 (전차에는 피해 1)', () => {
   const s = vanilla([U('artillery', 'b2'), U('infantry', 'k1')], [U('tank', 'a16'), U('infantry', 'l16'), U('infantry', 'k16')]);
   const art = at(s, 'b2');
   put(s, 'a16', 'e5'); // 거리 3
@@ -76,7 +76,7 @@ test('포병: 7×7 범위, 인접 불가, 차단 없음, 피해 2', () => {
   assert.ok(!M.canAttackTarget(s, art, at(s, 'c3')), '일반 포병은 인접 공격 불가');
   assert.ok(!M.canAttackTarget(s, art, at(s, 'f2')));
   M.attack(s, art.id, at(s, 'e5').id);
-  assert.equal(at(s, 'e5').hp, 1);
+  assert.equal(at(s, 'e5').hp, 2, '전차 HP 3 - (2-1)');
 });
 
 test('전차 행동 2회: 공격→이동, 3개 선택 제한과 중복 선택 불가', () => {
@@ -171,9 +171,9 @@ test('소련 전쟁의 신: 십자 추가 피해(적만), 인접 공격 허용·
   put(s, 'l1', 'c4'); // 왼쪽 (아군, 피해 없음)
   const art = at(s, 'a1');
   const prev = M.previewAttack(s, art, at(s, 'd4'));
-  assert.deepEqual(prev.map((p) => [p.at, p.dmg]), [['d4', 2], ['d5', 1]]);
+  assert.deepEqual(prev.map((p) => [p.at, p.dmg]), [['d4', 1], ['d5', 1]], '대상이 전차라 주 피해 1');
   M.attack(s, art.id, at(s, 'd4').id);
-  assert.equal(at(s, 'd4').hp, 2);
+  assert.equal(at(s, 'd4').hp, 3);
   assert.equal(at(s, 'd5').hp, 1);
   assert.equal(at(s, 'e5').hp, 2);
   assert.equal(at(s, 'c4').hp, 2);
@@ -478,4 +478,33 @@ test('최후의 저항: 이미 쓴 뒤 전멸하면 그대로 패배', () => {
   at(s, 'a2').hp = 1;
   M.attack(s, tank.id, at(s, 'a2').id);
   assert.equal(s.winner, 'black');
+});
+
+test('포병: 전차·베르살리에리에는 피해 1 감소, 보병에는 그대로', () => {
+  const s = vanilla([U('artillery', 'a1')], [U('tank', 'a16'), U('infantry', 'l16')]);
+  const art = at(s, 'a1');
+  const tank = put(s, 'a16', 'a4');
+  const inf = put(s, 'l16', 'c4');
+  assert.equal(M.previewAttack(s, art, tank)[0].dmg, 1);
+  assert.equal(M.previewAttack(s, art, inf)[0].dmg, 2);
+  M.attack(s, art.id, tank.id);
+  assert.equal(tank.hp, 2);
+  const b = game({ units: [U('artillery', 'a1')] }, { nation: 'italy', trait: 'ITA_BERS', units: [U('infantry', 'a16'), U('bersaglieri', 'a12', true)] });
+  const bers = put(b, 'a12', 'a4');
+  assert.equal(M.previewAttack(b, at(b, 'a1'), bers)[0].dmg, 1);
+});
+
+test('포병 방열: 이동한 포병은 다음 자기 턴이 끝날 때까지 공격 불가', () => {
+  const s = vanilla([U('artillery', 'a1'), U('infantry', 'l1')], [U('infantry', 'a16'), U('infantry', 'l16')]);
+  const art = at(s, 'a1');
+  M.move(s, art.id, sq('a2').x, sq('a2').y);
+  const foe = put(s, 'a16', 'a5'); // 사거리 안
+  const turn = s.players.white.turnCount;
+  s.players.white.turnCount = turn + 1; // 다음 자기 턴
+  assert.equal(M.artilleryReady(s, art), false, '이동 다음 자기 턴: 방열 중');
+  assert.equal(M.legalTargets(s, art).length, 0);
+  assert.equal(M.attackRange(s, art).length, 0);
+  s.players.white.turnCount = turn + 2; // 그다음 자기 턴
+  assert.equal(M.artilleryReady(s, art), true, '그다음 자기 턴부터 공격 가능');
+  assert.ok(M.legalTargets(s, art).includes(foe));
 });

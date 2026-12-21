@@ -65,7 +65,7 @@
       roster.tank = Math.floor((budget - 2 - 6) / 2);
       roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
     } else if (g.key === 'yamashita') {
-      const plan = { GER_DEF: [8, 3], GER_BLITZ: [9, 2], JPN_INF: [3, 2], ITA_BERS: [6, 3] }[trait] || [6, 3];
+      const plan = { GER_DEF: [11, 1], GER_BLITZ: [11, 1], JPN_INF: [3, 2], ITA_BERS: [6, 3] }[trait] || [6, 3];
       roster.tank = plan[0];
       roster.artillery = plan[1];
       roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
@@ -279,15 +279,19 @@
   // ---------- 3단계: 더글러스 맥아더 (우회 상륙, 한 수 앞, 과신) ----------
   const VALUE = { infantry: 2, tank: 4, artillery: 3, banzai: 2, bersaglieri: 6 };
   const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-  const MAC = { garrison: 2, overconfident: 1.4, dangerW: 0.6, density: 0.5, blunder: 0.45, window: 8 };
+  const MAC = { garrison: 2, overconfident: 1.4, dangerW: 0.6, density: 0.5, blunder: 0.45, window: 8, artMove: 3 };
 
   // 다음 상대 턴에 각 칸이 받을 수 있는 피해(대략)
   function threatMap(state, side) {
     const map = new Float32Array(M.COLS * M.ROWS);
+    const armor = new Float32Array(M.COLS * M.ROWS); // 전차·베르살리에리가 받는 피해 (포병 -1)
     const kill = new Uint8Array(M.COLS * M.ROWS);
     const foe = M.other(side);
+    const foeTurn = state.players[foe].turnCount;
     for (const e of M.unitsOf(state, foe)) {
       const A = e.maxActions;
+      // 방열 중이라 다음 턴에 못 쏘는 포병은 위협 아님
+      if (e.type === 'artillery' && e.movedTurn != null && e.movedTurn >= foeTurn) continue;
       for (let y = 0; y < M.ROWS; y++) for (let x = 0; x < M.COLS; x++) {
         const d = Math.max(Math.abs(e.x - x), Math.abs(e.y - y));
         if (d === 0) continue;
@@ -298,14 +302,20 @@
         } else if (d <= A) hits = A - (d - 1);
         if (!hits) continue;
         if (e.type === 'banzai') kill[y * M.COLS + x] = 1;
-        else map[y * M.COLS + x] += hits * e.atk;
+        else {
+          map[y * M.COLS + x] += hits * e.atk;
+          armor[y * M.COLS + x] += hits * (e.type === 'artillery' ? e.atk - 1 : e.atk);
+        }
       }
     }
-    return { at: (x, y) => map[y * M.COLS + x], kills: (x, y) => kill[y * M.COLS + x] === 1 };
+    return {
+      at: (x, y, u) => (u && (u.type === 'tank' || u.type === 'bersaglieri') ? armor : map)[y * M.COLS + x],
+      kills: (x, y) => kill[y * M.COLS + x] === 1,
+    };
   }
 
   // 4단계 야마시타: 실수가 적고, 과신하지 않으며, 다음 행동으로 잡을 수 있는 자리를 노린다
-  const YAM = { garrison: 3, overconfident: 99, dangerW: 0.8, density: 0.3, blunder: 0.15, window: 3, setup: 1, hunt: 0.3 };
+  const YAM = { garrison: 3, overconfident: 99, dangerW: 0.8, density: 0.3, blunder: 0.15, window: 3, setup: 1, hunt: 0.3, artMove: 3, rush: 6 };
   function macarthurAct(state, side, rng, unitFilter) { return tacticalAct(state, side, rng, unitFilter, MAC); }
   function yamashitaAct(state, side, rng, unitFilter) { return tacticalAct(state, side, rng, unitFilter, YAM); }
   function tacticalAct(state, side, rng, unitFilter, P) {
@@ -324,9 +334,12 @@
     const dangerW = overconfident ? P.dangerW / 2 : P.dangerW;
     const raiders = enemies.filter((e) => dSet(e, myBase) <= 3);
     const garrison = mine.filter((u) => u.type !== 'tank' && dSet(u, myBase) <= 2);
+    // 다음 턴에 기지로 뛰어들 수 있는 적(돌격 대비)
+    const rushers = P.rush ? enemies.filter((e) => dSet(e, myBase) <= e.maxActions + 1) : [];
+    const insideNow = mine.filter((m) => M.inBase(side, m.x, m.y)).length;
     const danger = (u, x, y) => {
       if (threat.kills(x, y)) return VALUE[u.type] * 2;
-      const t = threat.at(x, y) * 0.6;
+      const t = threat.at(x, y, u) * 0.6;
       return t >= u.hp ? VALUE[u.type] * 1.5 : t * 0.5;
     };
     const density = (x, y) => enemies.filter((e) => Math.max(Math.abs(e.x - x), Math.abs(e.y - y)) <= 2).length;
@@ -337,10 +350,11 @@
       const bonus = state.activated.includes(u.id) ? 0.3 : 0;
       // 공격
       for (const t of M.legalTargets(state, u)) {
-        const dmg = u.type === 'banzai' ? t.hp : u.atk;
+        const dmg = u.type === 'banzai' ? t.hp : M.hitDamage(u, t);
         let sc = dmg >= t.hp ? VALUE[t.type] * 3 + 2 : (dmg / t.hp) * VALUE[t.type] * 1.5;
         if (u.type === 'banzai') sc -= VALUE.banzai * 2;
         if (raiders.includes(t)) sc += 4;
+        if (P.rush && rushers.includes(t)) sc += P.rush * (dmg >= t.hp ? 2 : 1);
         consider(sc + bonus + rng() * 0.1, () => M.attack(state, u.id, t.id));
       }
       // 이동
@@ -359,6 +373,13 @@
         sc += (here - danger(u, c.x, c.y)) * dangerW * 2;
         if (M.inBase(foe, c.x, c.y)) sc += 6;
         if (inFoeBase && !M.inBase(foe, c.x, c.y)) sc -= 8;
+        if (rushers.length && u.type !== 'artillery') {
+          // 돌격해 오는 적이 있으면 기지 안을 채워 둔다(아군이 한 명이라도 있으면 점령 불가)
+          const fromIn = M.inBase(side, u.x, u.y), toIn = M.inBase(side, c.x, c.y);
+          if (!fromIn && toIn && insideNow < 2) sc += P.rush;
+          if (fromIn && !toIn && insideNow <= 2) sc -= P.rush;
+          if (!fromIn && insideNow < 2 && dSet(u, myBase) <= 3) sc += (dSet(u, myBase) - dSet(c, myBase)) * P.rush / 3;
+        }
         if (P.setup && u.type !== 'artillery' && u.actionsLeft > 1) {
           // 이동 후 남은 행동으로 잡을 수 있는 적 옆으로
           const prey = enemies.filter((e) => cheb(e, c) === 1 && e.hp <= u.atk && !M.wallBlocks(state, side, c, e));
@@ -367,6 +388,8 @@
         if (u.type === 'artillery') {
           const near = enemies.some((e) => { const d = cheb(e, c); return d >= 2 && d <= 3; });
           sc += near ? 1.5 : 0;
+          // 이동하면 방열에 한 턴이 걸리므로, 쏠 수 있는 포병은 함부로 움직이지 않는다
+          if (P.artMove && M.artilleryReady(state, u) && enemies.some((e) => cheb(e, u) <= 5)) sc -= P.artMove;
         }
         if (raiders.length && dSet(u, myBase) <= 5) {
           const dr0 = dSet(u, raiders), dr1 = dSet(c, raiders);

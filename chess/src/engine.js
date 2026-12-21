@@ -371,8 +371,20 @@
     return out;
   }
 
+  // 포병 방열: 이동한 포병은 다음 자기 턴이 끝날 때까지 공격할 수 없다
+  function artilleryReady(state, unit) {
+    if (unit.type !== 'artillery' || unit.movedTurn == null) return true;
+    return state.players[unit.side].turnCount > unit.movedTurn + 1;
+  }
+  // 포병이 전차·베르살리에리에 주는 피해는 1 줄어든다
+  function hitDamage(unit, target) {
+    if (unit.type === 'artillery' && (target.type === 'tank' || target.type === 'bersaglieri')) return Math.max(0, unit.atk - 1);
+    return unit.atk;
+  }
+
   function canAttackTarget(state, unit, target) {
     if (!target || target.side === unit.side) return false;
+    if (!artilleryReady(state, unit)) return false;
     const d = cheb(unit, target);
     if (unit.type === 'artillery') {
       const god = traitOf(state, unit.side) === 'SOV_GOD';
@@ -386,6 +398,7 @@
   // 공격 범위: 적이 있다면 공격할 수 있는 모든 칸 (빈 칸 포함)
   function attackRange(state, unit) {
     const out = [];
+    if (!artilleryReady(state, unit)) return out;
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
         const d = Math.max(Math.abs(unit.x - x), Math.abs(unit.y - y));
@@ -409,7 +422,7 @@
 
   function attackHits(state, unit, target) {
     if (unit.type === 'banzai') return [{ unit: target, kill: true }, { unit, kill: true }];
-    const hits = [{ unit: target, dmg: unit.atk }];
+    const hits = [{ unit: target, dmg: hitDamage(unit, target) }];
     if (unit.type === 'artillery' && traitOf(state, unit.side) === 'SOV_GOD' && cheb(unit, target) >= 2) {
       for (const [dx, dy] of DIRS4) {
         const n = unitAt(state, target.x + dx, target.y + dy);
@@ -462,6 +475,7 @@
     spendAction(state, u);
     const from = coordName(u.x, u.y);
     u.x = x; u.y = y;
+    if (u.type === 'artillery') u.movedTurn = state.players[u.side].turnCount;
     log(state, sideName(u.side) + ' ' + UNIT_TYPES[u.type].name + ' 이동 ' + from + '→' + coordName(x, y));
     afterAction(state);
     return state;
@@ -781,6 +795,6 @@
     canControl, move, attack, endTurn, canEndTurn, requiredActivations, actingSide,
     teaHeal, placeDuce, duceCells, lastStandOptions, lastStandSummon, endTempTurn,
     abilityInfo, useNuke, useGiant, giantCells, useScots, offerDraw, surrender,
-    wallBlocks, baseOccupiedBy, hasOptions,
+    wallBlocks, baseOccupiedBy, hasOptions, artilleryReady, hitDamage,
   };
 });

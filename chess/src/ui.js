@@ -37,7 +37,7 @@
     render();
   }
   const sideKo = (s) => (s === 'white' ? '백색' : '흑색');
-  const ASSET_V = '20261221h'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
+  const ASSET_V = '20261221i'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
   const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg?v=' + ASSET_V, alt: M.TRAITS[trait].name }) : null);
   const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png?v=' + ASSET_V, alt: M.NATIONS[nation].name + ' 국기' }) : null);
 
@@ -168,7 +168,9 @@
           li('모든 유닛은 체스의 킹처럼 8방향으로 한 칸 움직입니다. 다른 유닛이 있는 칸으로는 갈 수 없습니다.'),
           li('이동 1번, 공격 1번이 각각 행동 1회를 씁니다. 행동이 2회 이상인 유닛은 이동·공격을 원하는 순서로 섞어 쓸 수 있고, 다 쓰지 않아도 됩니다.'),
           li('공격하면 공격력만큼 상대 HP가 줄고, 0 이하가 되면 바로 제거됩니다. 공격한 유닛은 제자리에 남습니다.'),
-          li('포병은 자기를 중심으로 7×7 범위의 적을 공격합니다. 중간에 유닛이 있어도 막히지 않지만, 바로 옆 8칸은 공격할 수 없습니다.'))),
+          li('포병은 자기를 중심으로 7×7 범위의 적을 공격합니다. 중간에 유닛이 있어도 막히지 않지만, 바로 옆 8칸은 공격할 수 없습니다.'),
+          li('포병이 전차와 베르살리에리에 주는 피해는 1 줄어듭니다.'),
+          li('포병은 이동하면 방열이 필요해서, 다음 자기 턴이 끝날 때까지 공격할 수 없습니다.'))),
       sec('6. 턴 진행',
         h('ol', null,
           li('턴이 시작되면 턴 시작 특성(티타임, 두체 실각)이 먼저 처리됩니다.'),
@@ -705,6 +707,7 @@
       boxes.push(h('div', { class: 'box' },
         h('h3', null, '선택: ', h('span', { class: 'chip ' + selU.side, text: sideKo(selU.side) }), ' ', unitName(selU), ' (' + M.coordName(selU.x, selU.y) + ')'),
         h('div', { text: 'HP ' + selU.hp + ' / ' + selU.maxHp + ' · 공격력 ' + selU.atk + ' · 남은 행동 ' + selU.actionsLeft + ' / ' + selU.maxActions }),
+        !M.artilleryReady(g, selU) ? h('div', { class: 'prompt', style: 'padding:4px;margin:4px 0', text: '방열 중: 이동한 포병이라 다음 자기 턴이 끝날 때까지 공격할 수 없습니다.' }) : null,
         canAct ? h('div', { class: 'muted', text: '파란 점: 이동 가능 · 빨간 X: 공격 범위 · 빨간 테두리: 지금 공격할 수 있는 적' }) : h('div', { class: 'muted', text: '지금 행동할 수 없는 유닛입니다. 빨간 X는 이 유닛의 공격 범위입니다.' })));
     }
     if (tgt && preview.length) {
