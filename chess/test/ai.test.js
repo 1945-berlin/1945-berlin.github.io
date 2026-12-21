@@ -8,8 +8,10 @@ function rng(seed) { let a = seed; return () => { a = (a + 0x6D2B79F5) | 0; let 
 
 test('AI 편성·배치는 항상 규칙에 맞는다 (모든 국가·특성)', () => {
   for (const [nation, d] of Object.entries(M.NATIONS)) for (const trait of d.traits) for (const side of M.SIDES) {
-    const c = AI.makeSetup('nations', side, 1, rng(7), { nation, trait });
-    assert.deepEqual(M.validateSetup('nations', c, side), [], nation + ' ' + trait + ' ' + side);
+    for (const lv of [1, 2]) {
+      const c = AI.makeSetup('nations', side, lv, rng(7), { nation, trait });
+      assert.deepEqual(M.validateSetup('nations', c, side), [], lv + '단계 ' + nation + ' ' + trait + ' ' + side);
+    }
   }
   assert.deepEqual(M.validateSetup('vanilla', AI.makeSetup('vanilla', 'white', 1, rng(1)), 'white'), []);
 });
@@ -25,5 +27,19 @@ test('무타구치 렌야 AI끼리 60판: 모두 승패가 난다', () => {
     let steps = 0;
     while (!g.winner && steps < 6000) { AI.step(g, AI.actor(g), 1, r); steps++; }
     assert.ok(g.winner, '게임 ' + i + ' (' + wt + ' vs ' + bt + ') 미종료');
+  }
+});
+
+test('부됸니(2단계): 소련 인민의 군대, 전차 위주 편성, 끝까지 진행된다', () => {
+  const c = AI.makeSetup('nations', 'black', 2, rng(3));
+  assert.equal(c.nation, 'soviet');
+  assert.equal(c.trait, 'SOV_PEOPLE');
+  assert.ok(c.units.filter((u) => u.type === 'tank').length >= 10);
+  for (let i = 0; i < 20; i++) {
+    const r = rng(i + 500);
+    const g = M.createGame({ mode: 'nations', white: AI.makeSetup('nations', 'white', i % 2 ? 1 : 2, r), black: AI.makeSetup('nations', 'black', 2, r) });
+    let steps = 0;
+    while (!g.winner && steps < 8000) { const s = AI.actor(g); AI.step(g, s, s === 'black' ? 2 : (i % 2 ? 1 : 2), r); steps++; }
+    assert.ok(g.winner, '게임 ' + i + ' 미종료');
   }
 });

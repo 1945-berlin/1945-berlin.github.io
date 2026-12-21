@@ -12,7 +12,7 @@
   // 지휘관(난이도) 목록. ready: 지금 상대할 수 있는지
   const GENERALS = [
     { level: 1, key: 'mutaguchi', name: '무타구치 렌야', nation: 'japan', style: '"일본인은 원래 초식동물이다. 풀을 뜯어 먹으며 진격하라."', img: '1_mutaguchi', ready: true },
-    { level: 2, key: 'budyonny', name: '세묜 부됸니', nation: 'soviet', style: '', img: '2_budyonny', ready: false },
+    { level: 2, key: 'budyonny', name: '세묜 부됸니', nation: 'soviet', trait: 'SOV_PEOPLE', style: '"전차는 쓸모없다."', img: '2_budyonny', ready: true, cavalry: true },
     { level: 3, key: 'macarthur', name: '더글러스 맥아더', nation: 'usa', style: '', img: '3_macarthur', ready: false },
     { level: 4, key: 'yamashita', name: '야마시타 도모유키', nation: 'japan', style: '', img: '4_yamashita', ready: false },
     { level: 5, key: 'manstein', name: '에리히 폰 만슈타인', nation: 'germany', style: '', img: '5_manstein', ready: false },
@@ -49,13 +49,18 @@
     let trait = null;
     if (mode === 'nations') {
       nation = opts.nation || g.nation || pick(Object.keys(M.NATIONS), rng);
-      trait = opts.trait || pick(M.NATIONS[nation].traits, rng);
+      trait = opts.trait || (!opts.nation && g.trait) || pick(M.NATIONS[nation].traits, rng);
     }
     const budget = M.budgetOf(mode, nation);
     // 무타구치: 보병 위주 대군, 전차 조금, 포병 조금
     const roster = { infantry: 0, tank: 0, artillery: 0 };
     if (trait === 'CHN_WAVE') roster.infantry = budget;
-    else {
+    else if (g.key === 'budyonny') {
+      // 기병(전차) 위주, 포병은 마지못해 1문
+      roster.artillery = 1;
+      roster.tank = Math.floor((budget - 2 - 6) / 2);
+      roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
+    } else {
       roster.tank = 4;
       roster.artillery = 2;
       roster.infantry = budget - roster.tank * M.UNIT_TYPES.tank.cost - roster.artillery * M.UNIT_TYPES.artillery.cost;
@@ -183,20 +188,63 @@
     return null;
   }
 
+  // ---------- 2단계: 세묜 부됸니 (돌격만 아는 기병대장) ----------
+  // 공격 기회는 절대 안 놓치고(잡을 수 있는 적부터), 전차(기병)부터 적에게 돌격. 포병은 움직이지 않음. 수비 없음.
+  function budyonnyAct(state, side, rng, unitFilter) {
+    const mine = shuffle(M.unitsOf(state, side).filter((u) => M.canControl(state, u) && (!unitFilter || unitFilter(u))), rng);
+    const enemies = M.unitsOf(state, M.other(side));
+    const order = { tank: 0, banzai: 1, bersaglieri: 1, infantry: 2, artillery: 3 };
+    mine.sort((a, b) => (state.activated.includes(b.id) ? 1 : 0) - (state.activated.includes(a.id) ? 1 : 0) || order[a.type] - order[b.type]);
+    // 1) 공격: 잡을 수 있는 적 > HP 낮은 적. 포병은 제자리에서 쏘기만 한다
+    let bestAtk = null;
+    for (const u of mine) {
+      for (const t of M.legalTargets(state, u)) {
+        const kill = t.hp <= u.atk ? 1 : 0;
+        const score = kill * 100 + (10 - t.hp) * 5 + (u.type === 'tank' ? 3 : 0) + rng();
+        if (!bestAtk || score > bestAtk.score) bestAtk = { u, t, score };
+      }
+    }
+    if (bestAtk) { M.attack(state, bestAtk.u.id, bestAtk.t.id); return '돌격 공격'; }
+    // 2) 돌격: 가장 가까운 적에게 다가간다. 전차가 우선
+    // 목표: 적 유닛 또는 적 기지(기병 돌격의 최종 목표)
+    const goals = enemies.map((e) => ({ x: e.x, y: e.y })).concat(M.baseCells(M.other(side)));
+    const eb = M.baseCells(M.other(side));
+    const bdist = (x, y) => eb.reduce((m, e) => Math.min(m, Math.max(Math.abs(e.x - x), Math.abs(e.y - y))), 99);
+    const dist = (x, y) => goals.reduce((m, e) => Math.min(m, Math.max(Math.abs(e.x - x), Math.abs(e.y - y))), 99);
+    let best = null;
+    for (const u of mine) {
+      if (u.type === 'artillery') continue;
+      const d0 = dist(u.x, u.y);
+      for (const c of M.legalMoves(state, u)) {
+        const closer = d0 - dist(c.x, c.y);
+        const gain = (c.y - u.y) * fwd(side);
+        if (closer <= 0 && gain <= 0) continue;
+        const intoBase = M.inBase(M.other(side), c.x, c.y) ? 20 : 0;
+        const baseCloser = u.type === 'tank' ? bdist(u.x, u.y) - bdist(c.x, c.y) : 0; // 기병은 적 기지로 질주
+        const score = intoBase + closer * 3 + baseCloser * 2 + gain + (u.type === 'tank' ? 4 : 0) + rng() * 0.5;
+        if (!best || score > best.score) best = { u, c, score };
+      }
+    }
+    if (best) { M.move(state, best.u.id, best.c.x, best.c.y); return '돌격'; }
+    return null;
+  }
+
+  const ACTS = { 1: mutaguchiAct, 2: budyonnyAct };
+
   function step(state, side, level, rng) {
     rng = rng || Math.random;
     if (state.winner || actor(state) !== side) return null;
     if (state.pending) return handlePending(state, side, rng);
     if (state.tempTurn) {
       const ids = state.tempTurn.unitIds;
-      const did = mutaguchiAct(state, side, rng, (u) => ids.includes(u.id));
+      const did = (ACTS[level] || mutaguchiAct)(state, side, rng, (u) => ids.includes(u.id));
       if (did) return did;
       M.endTempTurn(state);
       return '임시 턴 종료';
     }
     const ab = tryAbility(state, side);
     if (ab) return ab;
-    const did = mutaguchiAct(state, side, rng);
+    const did = (ACTS[level] || mutaguchiAct)(state, side, rng);
     if (did) return did;
     // 전진할 곳이 없는데 활성화 수가 모자라면 아무 행동이나 해서 채운다
     if (!M.canEndTurn(state)) {
