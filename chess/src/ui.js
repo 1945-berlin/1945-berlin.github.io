@@ -36,8 +36,9 @@
     render();
   }
   const sideKo = (s) => (s === 'white' ? '백색' : '흑색');
-  const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg', alt: M.TRAITS[trait].name }) : null);
-  const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png', alt: M.NATIONS[nation].name + ' 국기' }) : null);
+  const ASSET_V = '20261221b'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
+  const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg?v=' + ASSET_V, alt: M.TRAITS[trait].name }) : null);
+  const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png?v=' + ASSET_V, alt: M.NATIONS[nation].name + ' 국기' }) : null);
 
   // ---------- NATO 기호 ----------
   const SVGNS = 'http://www.w3.org/2000/svg';
