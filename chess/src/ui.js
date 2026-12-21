@@ -36,6 +36,8 @@
     render();
   }
   const sideKo = (s) => (s === 'white' ? '백색' : '흑색');
+  const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg', alt: M.TRAITS[trait].name }) : null);
+  const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png', alt: M.NATIONS[nation].name + ' 국기' }) : null);
 
   // ---------- NATO 기호 ----------
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -233,23 +235,40 @@
     nation() {
       const side = S.setupSide;
       const cfg = S.cfg[side];
-      const cards = Object.entries(M.NATIONS).map(([key, n]) => h('div', { class: 'card' + (cfg.nation === key ? ' selected' : '') },
-        h('h3', { text: n.name + ' · 비용 ' + n.budget }),
-        n.traits.map((t) => h('label', { class: 'trait-opt' },
-          h('input', {
-            type: 'radio', name: 'trait', checked: cfg.nation === key && cfg.trait === t,
-            onchange: () => { cfg.nation = key; cfg.trait = t; render(); },
-          }), ' ', h('b', { text: M.TRAITS[t].name }), h('br'), h('span', { class: 'muted', text: M.TRAITS[t].desc })))));
+      const title = (t) => h('h2', null, h('span', { class: 'chip ' + side, text: sideKo(side) }), ' ', S.sides[side], ' 님: ' + t);
+      // 1단계: 국가 선택
+      if (!cfg.nation) {
+        const cards = Object.entries(M.NATIONS).map(([key, n]) => h('div', {
+          class: 'card nation-pick', style: 'cursor:pointer', role: 'button', tabindex: 0,
+          onclick: () => { cfg.nation = key; cfg.trait = null; render(); },
+        },
+          flag(key, 'big'),
+          h('h3', { text: n.name }),
+          h('div', { class: 'muted', text: '시작 비용 ' + n.budget + ' · 특성 ' + n.traits.length + '개' })));
+        return h('div', { class: 'screen' },
+          title('국가 선택'),
+          h('p', { class: 'muted', text: '먼저 국가를 고르세요. 다음 화면에서 그 국가의 특성(능력)을 고릅니다.' }),
+          h('div', { class: 'choice-grid' }, cards));
+      }
+      // 2단계: 고른 국가의 특성 선택
+      const n = M.NATIONS[cfg.nation];
+      const traitCards = n.traits.map((t) => h('div', {
+        class: 'card' + (cfg.trait === t ? ' selected' : ''), style: 'cursor:pointer', role: 'radio', 'aria-checked': cfg.trait === t ? 'true' : 'false',
+        onclick: () => { cfg.trait = t; render(); },
+      }, traitImg(t, 'big'), h('h3', { text: M.TRAITS[t].name }), h('div', { class: 'muted', text: M.TRAITS[t].desc })));
       return h('div', { class: 'screen' },
-        h('h2', null, h('span', { class: 'chip ' + side, text: sideKo(side) }), ' ', S.sides[side], ' 님: 국가와 특성 선택'),
-        h('div', { class: 'choice-grid' }, cards),
-        h('div', { class: 'row' }, h('button', {
-          class: 'primary', disabled: !cfg.trait, onclick: () => {
-            if (side === 'white') { S.setupSide = 'black'; }
-            else { S.setupSide = 'white'; S.screen = 'handoff'; }
-            render();
-          },
-        }, '확인')));
+        h('div', { class: 'nation-title' }, flag(cfg.nation, 'mid'), title(n.name + ' 특성 선택')),
+        h('p', { class: 'muted', text: '시작 비용 ' + n.budget + '. 특성 하나를 고르세요.' }),
+        h('div', { class: 'choice-grid' }, traitCards),
+        h('div', { class: 'row' },
+          h('button', { onclick: () => { cfg.nation = null; cfg.trait = null; render(); } }, '국가 다시 고르기'),
+          h('button', {
+            class: 'primary', disabled: !cfg.trait, onclick: () => {
+              if (side === 'white') { S.setupSide = 'black'; }
+              else { S.setupSide = 'white'; S.screen = 'handoff'; }
+              render();
+            },
+          }, '확인')));
     },
     handoff() {
       const side = S.setupSide;
@@ -554,7 +573,7 @@
     }
     const p = g.players[g.current];
     boxes.push(h('div', { class: 'box' },
-      h('div', { class: 'turn-banner' }, h('span', { class: 'chip ' + g.current, text: sideKo(g.current) }), ' ', p.name, ' 님의 턴'),
+      h('div', { class: 'turn-banner' }, flag(p.nation, 'small'), h('span', { class: 'chip ' + g.current, text: sideKo(g.current) }), ' ', p.name, ' 님의 턴'),
       h('div', { class: 'muted', text: '전체 ' + g.globalTurn + '턴 · ' + sideKo(g.current) + ' ' + p.turnCount + '번째 턴' }),
       g.tempTurn ? h('div', { class: 'prompt', style: 'padding:4px;margin-top:4px', text: '최후의 저항 임시 턴: ' + sideKo(g.tempTurn.side) + ' 소환 전차들만 행동합니다.' }) : null,
       !g.tempTurn ? h('div', { text: '활성화한 유닛 ' + g.activated.length + ' / ' + M.maxSelect(g, g.current) + ' (이번 턴 필요 ' + M.requiredActivations(g) + ')' }) : null));
@@ -632,10 +651,10 @@
       let extra = null;
       if (info && info.turnsLeft != null && info.status === 'locked') extra = h('div', { class: 'muted', text: info.name + '까지 ' + info.turnsLeft + '턴 남음 (' + sideKo(side) + ' 자기 턴 기준)' });
       boxes.push(h('div', { class: 'box' },
-        h('h3', null, h('span', { class: 'chip ' + side, text: sideKo(side) }), ' ', pl.name, g.drawOffer[side] ? ' · 무승부 제안 중' : ''),
+        h('h3', null, flag(pl.nation, 'small'), h('span', { class: 'chip ' + side, text: sideKo(side) }), ' ', pl.name, g.drawOffer[side] ? ' · 무승부 제안 중' : ''),
         h('div', { text: (pl.nation ? M.NATIONS[pl.nation].name + ' · ' + M.TRAITS[pl.trait].name : '바닐라') + ' · 잔여 유닛 ' + M.unitsOf(g, side).length + '개' }),
         info ? h('div', null, '특성 상태: ', h('span', { class: 'status ' + info.status, text: statusKo[info.status] })) : null,
-        info ? h('div', { class: 'muted', text: info.desc }) : null,
+        info ? h('div', { class: 'trait-row' }, traitImg(pl.trait, 'small'), h('div', { class: 'muted', text: info.desc })) : null,
         extra, btn));
     }
 

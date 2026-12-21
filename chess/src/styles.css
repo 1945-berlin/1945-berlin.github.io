@@ -113,3 +113,19 @@ button.on { background: #f3d36b; }
 .rule-table th, .rule-table td { border: 1px solid #ddd; padding: 4px 8px; text-align: center; font-size: 14px; }
 .rule-table .sym { width: 40px; height: 40px; position: relative; margin: 0 auto; }
 .card h4 { margin: 0 0 6px; }
+
+/* 국기 */
+.flag { display: inline-block; object-fit: cover; border: 1px solid rgba(0, 0, 0, .35); border-radius: 3px; vertical-align: middle; background: #fff; }
+.flag.big { width: 100%; aspect-ratio: 3 / 2; margin-bottom: 8px; }
+.flag.mid { width: 72px; height: 48px; }
+.flag.small { width: 30px; height: 20px; margin-right: 6px; }
+.nation-pick { text-align: center; }
+.nation-pick:hover { border-color: #234a8a; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); }
+.nation-title { display: flex; align-items: center; gap: 14px; }
+.nation-title h2 { margin: 0; }
+
+/* 특성 이미지 */
+.trait-img { display: block; object-fit: cover; border-radius: 4px; background: #222; filter: sepia(.15) contrast(1.05); }
+.trait-img.big { width: 100%; aspect-ratio: 16 / 10; margin-bottom: 10px; }
+.trait-img.small { width: 64px; height: 48px; flex: none; }
+.trait-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 4px; }
