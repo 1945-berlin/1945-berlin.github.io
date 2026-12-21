@@ -37,7 +37,7 @@
     render();
   }
   const sideKo = (s) => (s === 'white' ? '백색' : '흑색');
-  const ASSET_V = '20261221g'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
+  const ASSET_V = '20261221h'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
   const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg?v=' + ASSET_V, alt: M.TRAITS[trait].name }) : null);
   const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png?v=' + ASSET_V, alt: M.NATIONS[nation].name + ' 국기' }) : null);
 
@@ -83,6 +83,7 @@
     mode: 'nations',
     opp: 'human', // 'human' | 'ai'
     aiLevel: 1,
+    aiPick: null, // 지휘관이 여러 국가를 다룰 때 사람이 고른 특성 (null = 무작위)
     aiSide: null,
     names: { p1: '플레이어 1', p2: '플레이어 2' },
     chooser: null,
@@ -233,7 +234,7 @@
           const g = AI.general(S.aiLevel);
           S.aiSide = M.other(side);
           S.sides[S.aiSide] = g.name;
-          const c = AI.makeSetup(S.mode, S.aiSide, S.aiLevel);
+          const c = AI.makeSetup(S.mode, S.aiSide, S.aiLevel, undefined, S.aiPick ? { trait: S.aiPick } : undefined);
           Object.assign(S.cfg[S.aiSide], { nation: c.nation, trait: c.trait, placed: c.units });
           S.setupSide = side;
           S.screen = S.mode === 'nations' ? 'nation' : 'roster';
@@ -430,12 +431,26 @@
       h('div', { class: 'general-grid' }, AI.GENERALS.map((g) => h('div', {
         class: 'card general' + (S.aiLevel === g.level ? ' selected' : '') + (g.ready ? '' : ' locked'),
         style: g.ready ? 'cursor:pointer' : null,
-        onclick: () => { if (!g.ready) { toast(g.name + ' AI는 아직 준비 중입니다.'); return; } S.aiLevel = g.level; render(); },
+        onclick: () => { if (!g.ready) { toast(g.name + ' AI는 아직 준비 중입니다.'); return; } if (S.aiLevel !== g.level) S.aiPick = null; S.aiLevel = g.level; render(); },
       },
         portrait(g),
         h('div', { class: 'lv', text: g.level + '단계' }),
         h('b', { text: g.name }),
-        h('div', { class: 'muted', text: g.ready ? g.style : '준비 중' })))));
+        h('div', { class: 'muted', text: g.ready ? g.style : '준비 중' })))),
+      aiNationPicker());
+  }
+  function aiNationPicker() {
+    const g = AI.general(S.aiLevel);
+    if (!g.choices || S.mode !== 'nations') return null;
+    const opt = (trait, label, nation) => h('div', {
+      class: 'card ai-nation' + (S.aiPick === trait ? ' selected' : ''), style: 'cursor:pointer',
+      onclick: () => { S.aiPick = trait; render(); },
+    }, nation ? flag(nation, 'small') : h('span', { class: 'dice', text: '🎲' }), h('b', { text: label }));
+    return h('div', null,
+      h('h3', { text: g.name + '의 국가' }),
+      h('div', { class: 'ai-nation-grid' },
+        opt(null, '무작위', null),
+        g.choices.map(([n, t]) => opt(t, M.NATIONS[n].name + ' · ' + M.TRAITS[t].name, n))));
   }
 
   // ---------- AI 차례 자동 진행 ----------

@@ -8,7 +8,7 @@ function rng(seed) { let a = seed; return () => { a = (a + 0x6D2B79F5) | 0; let 
 
 test('AI 편성·배치는 항상 규칙에 맞는다 (모든 국가·특성)', () => {
   for (const [nation, d] of Object.entries(M.NATIONS)) for (const trait of d.traits) for (const side of M.SIDES) {
-    for (const lv of [1, 2, 3]) {
+    for (const lv of [1, 2, 3, 4]) {
       const c = AI.makeSetup('nations', side, lv, rng(7), { nation, trait });
       assert.deepEqual(M.validateSetup('nations', c, side), [], lv + '단계 ' + nation + ' ' + trait + ' ' + side);
     }
@@ -57,6 +57,25 @@ test('맥아더(3단계): 미국 핵 2방, 기지 옆 수비병, 하위 단계 �
     const g = M.createGame({ mode: 'nations', white: AI.makeSetup('nations', 'white', 3, r), black: AI.makeSetup('nations', 'black', opp, r) });
     let steps = 0;
     while (!g.winner && steps < 8000) { const s = AI.actor(g); AI.step(g, s, s === 'white' ? 3 : opp, r); steps++; }
+    assert.ok(g.winner, '게임 ' + i + ' 미종료');
+  }
+});
+
+test('야마시타(4단계): 국가 4종 선택·무작위, 맥아더 상대로 끝까지 진행된다', () => {
+  const g4 = AI.general(4);
+  for (const [n, t] of g4.choices) {
+    const c = AI.makeSetup('nations', 'black', 4, rng(2), { trait: t });
+    assert.equal(c.nation, n); assert.equal(c.trait, t);
+    assert.deepEqual(M.validateSetup('nations', c, 'black'), []);
+  }
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) seen.add(AI.makeSetup('nations', 'white', 4, rng(i + 1)).trait);
+  assert.equal(seen.size, 4, '무작위로 4종 모두 나온다');
+  for (let i = 0; i < 12; i++) {
+    const r = rng(i + 1300);
+    const g = M.createGame({ mode: 'nations', white: AI.makeSetup('nations', 'white', 4, r), black: AI.makeSetup('nations', 'black', 3, r) });
+    let steps = 0;
+    while (!g.winner && steps < 8000) { const s = AI.actor(g); AI.step(g, s, s === 'white' ? 4 : 3, r); steps++; }
     assert.ok(g.winner, '게임 ' + i + ' 미종료');
   }
 });

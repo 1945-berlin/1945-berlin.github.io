@@ -14,7 +14,8 @@
     { level: 1, key: 'mutaguchi', name: '무타구치 렌야', nation: 'japan', style: '"일본인은 원래 초식동물이다. 풀을 뜯어 먹으며 진격하라."', img: '1_mutaguchi', ready: true },
     { level: 2, key: 'budyonny', name: '세묜 부됸니', nation: 'soviet', trait: 'SOV_PEOPLE', style: '"전차는 쓸모없다."', img: '2_budyonny', ready: true, cavalry: true },
     { level: 3, key: 'macarthur', name: '더글러스 맥아더', nation: 'usa', trait: 'USA_NUKE', style: '"노병은 죽지 않는다. 다만 사라질 뿐이다."', img: '3_macarthur', ready: true, amphibious: true },
-    { level: 4, key: 'yamashita', name: '야마시타 도모유키', nation: 'japan', style: '', img: '4_yamashita', ready: false },
+    { level: 4, key: 'yamashita', name: '야마시타 도모유키', nation: null, style: '"예스냐, 노냐?"', img: '4_yamashita', ready: true,
+      choices: [['germany', 'GER_DEF'], ['germany', 'GER_BLITZ'], ['japan', 'JPN_INF'], ['italy', 'ITA_BERS']] },
     { level: 5, key: 'manstein', name: '에리히 폰 만슈타인', nation: 'germany', style: '', img: '5_manstein', ready: false },
     { level: 6, key: 'yisunsin', name: '이순신', nation: null, style: '', img: '6_yisunsin', ready: false },
   ];
@@ -47,7 +48,10 @@
     const g = general(level);
     let nation = null;
     let trait = null;
-    if (mode === 'nations') {
+    if (mode === 'nations' && g.choices && !opts.nation) {
+      const ch = (opts.trait && g.choices.find((c) => c[1] === opts.trait)) || pick(g.choices, rng);
+      nation = ch[0]; trait = ch[1];
+    } else if (mode === 'nations') {
       nation = opts.nation || g.nation || pick(Object.keys(M.NATIONS), rng);
       trait = opts.trait || (!opts.nation && g.trait) || pick(M.NATIONS[nation].traits, rng);
     }
@@ -59,6 +63,11 @@
       // 기병(전차) 위주, 포병은 마지못해 1문
       roster.artillery = 1;
       roster.tank = Math.floor((budget - 2 - 6) / 2);
+      roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
+    } else if (g.key === 'yamashita') {
+      const plan = { GER_DEF: [8, 3], GER_BLITZ: [9, 2], JPN_INF: [3, 2], ITA_BERS: [6, 3] }[trait] || [6, 3];
+      roster.tank = plan[0];
+      roster.artillery = plan[1];
       roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
     } else if (g.key === 'macarthur') {
       roster.tank = 6;
@@ -76,7 +85,7 @@
     if (trait === 'CHN_WAVE') rows.unshift(M.BOARD.specialRow[side]);
     const cells = [];
     for (const y of rows) for (const x of shuffle([...Array(M.COLS).keys()], rng)) if (M.isDeployCell(side, x, y, trait)) cells.push({ x, y });
-    if (g.key === 'macarthur' && trait !== 'CHN_WAVE') return macarthurPlace(side, nation, trait, roster, cells, rng);
+    if ((g.key === 'macarthur' || g.key === 'yamashita') && trait !== 'CHN_WAVE') return macarthurPlace(side, nation, trait, roster, cells, rng);
     // 포병은 뒤쪽, 나머지는 앞쪽
     const order = [];
     for (let i = 0; i < roster.tank; i++) order.push('tank');
@@ -295,7 +304,11 @@
     return { at: (x, y) => map[y * M.COLS + x], kills: (x, y) => kill[y * M.COLS + x] === 1 };
   }
 
-  function macarthurAct(state, side, rng, unitFilter) {
+  // 4단계 야마시타: 실수가 적고, 과신하지 않으며, 다음 행동으로 잡을 수 있는 자리를 노린다
+  const YAM = { garrison: 3, overconfident: 99, dangerW: 0.8, density: 0.3, blunder: 0.15, window: 3, setup: 1, hunt: 0.3 };
+  function macarthurAct(state, side, rng, unitFilter) { return tacticalAct(state, side, rng, unitFilter, MAC); }
+  function yamashitaAct(state, side, rng, unitFilter) { return tacticalAct(state, side, rng, unitFilter, YAM); }
+  function tacticalAct(state, side, rng, unitFilter, P) {
     const foe = M.other(side);
     const mine = M.unitsOf(state, side);
     const enemies = M.unitsOf(state, foe);
@@ -305,8 +318,10 @@
     const myBase = M.baseCells(side);
     const foeBase = M.baseCells(foe);
     const dSet = (c, set) => set.reduce((m, b) => Math.min(m, cheb(b, c)), 99);
-    const overconfident = mine.length >= enemies.length * MAC.overconfident;
-    const dangerW = overconfident ? MAC.dangerW / 2 : MAC.dangerW;
+    // 적이 거의 남지 않으면(끝내기) 수비를 풀고 사냥에 나선다
+    const endgame = enemies.length <= 3;
+    const overconfident = (P.hunt && endgame) || mine.length >= enemies.length * P.overconfident;
+    const dangerW = overconfident ? P.dangerW / 2 : P.dangerW;
     const raiders = enemies.filter((e) => dSet(e, myBase) <= 3);
     const garrison = mine.filter((u) => u.type !== 'tank' && dSet(u, myBase) <= 2);
     const danger = (u, x, y) => {
@@ -336,10 +351,19 @@
         let sc = 0;
         const prog = dSet(u, foeBase) - dSet(c, foeBase);
         sc += prog * (u.type === 'tank' ? 1.6 : u.type === 'artillery' ? 0.4 : 1);
-        sc -= density(c.x, c.y) * MAC.density * (u.type === 'tank' ? 1 : 0.5); // 단단한 적 무리는 건너뛴다
+        if (enemies.length) {
+          const hunt = dSet(u, enemies) - dSet(c, enemies);
+          sc += hunt * (P.hunt ? (endgame ? 2 : P.hunt) : 0) * (u.type === 'artillery' && dSet(c, enemies) < 2 ? -1 : 1);
+        }
+        sc -= density(c.x, c.y) * P.density * (u.type === 'tank' ? 1 : 0.5); // 단단한 적 무리는 건너뛴다
         sc += (here - danger(u, c.x, c.y)) * dangerW * 2;
         if (M.inBase(foe, c.x, c.y)) sc += 6;
         if (inFoeBase && !M.inBase(foe, c.x, c.y)) sc -= 8;
+        if (P.setup && u.type !== 'artillery' && u.actionsLeft > 1) {
+          // 이동 후 남은 행동으로 잡을 수 있는 적 옆으로
+          const prey = enemies.filter((e) => cheb(e, c) === 1 && e.hp <= u.atk && !M.wallBlocks(state, side, c, e));
+          if (prey.length) sc += Math.max(...prey.map((e) => VALUE[e.type])) * 1.5 * P.setup;
+        }
         if (u.type === 'artillery') {
           const near = enemies.some((e) => { const d = cheb(e, c); return d >= 2 && d <= 3; });
           sc += near ? 1.5 : 0;
@@ -347,22 +371,22 @@
         if (raiders.length && dSet(u, myBase) <= 5) {
           const dr0 = dSet(u, raiders), dr1 = dSet(c, raiders);
           sc += (dr0 - dr1) * 2.5;
-        } else if (isGarrison && !overconfident && garrison.length <= MAC.garrison + 1 && dSet(c, myBase) > 2) sc -= 10;
+        } else if (isGarrison && !overconfident && garrison.length <= P.garrison + 1 && dSet(c, myBase) > 2) sc -= 10;
         consider(sc + bonus + rng() * 0.2, () => M.move(state, u.id, c.x, c.y));
       }
     }
     if (!best) return null;
     if (best.score < 0.2 && M.canEndTurn(state) && !state.tempTurn) return null;
     // 과신에서 오는 실수: 가끔 최선이 아닌 그럴듯한 수를 둔다
-    if (rng() < MAC.blunder) {
-      const ok = all.filter((a) => a.score > best.score - MAC.window);
+    if (rng() < P.blunder) {
+      const ok = all.filter((a) => a.score > best.score - P.window);
       if (ok.length) { pick(ok, rng).act(); return '작전'; }
     }
     best.act();
     return '작전';
   }
 
-  const ACTS = { 1: mutaguchiAct, 2: budyonnyAct, 3: macarthurAct };
+  const ACTS = { 1: mutaguchiAct, 2: budyonnyAct, 3: macarthurAct, 4: yamashitaAct };
 
   function step(state, side, level, rng) {
     rng = rng || Math.random;

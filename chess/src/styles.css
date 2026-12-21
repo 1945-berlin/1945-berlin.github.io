@@ -142,3 +142,8 @@ button.on { background: #f3d36b; }
 .lv { font-size: 12px; font-weight: 700; color: #a12a2a; margin-top: 6px; }
 .ai-head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
 .ai-head .lv { margin-top: 0; }
+
+.ai-nation-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.card.ai-nation { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 14px; }
+.card.ai-nation.selected { border: 2px solid #a12a2a; }
+.dice { width: 30px; text-align: center; font-size: 18px; }
