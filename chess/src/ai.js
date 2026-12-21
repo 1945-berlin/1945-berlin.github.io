@@ -361,6 +361,7 @@
         if (u.type === 'banzai') sc -= VALUE.banzai * 2;
         if (raiders.includes(t)) sc += 4;
         if (P.artHunt && t.type === 'artillery') sc += P.artHunt; // 포병은 보이는 대로 먼저 잡는다
+        if (P.goal && P.goal.storm && M.inBase(foe, t.x, t.y)) sc += 6; // 기지 수비병 제거
         if (P.rush && rushers.includes(t)) sc += P.rush * (dmg >= t.hp ? 2 : 1);
         consider(sc + bonus + rng() * 0.1, (st) => M.attack(st, u.id, t.id));
       }
@@ -397,6 +398,16 @@
             const d0 = dSet(u, foeArt), d1 = dSet(c, foeArt);
             if (d0 <= 5) sc += (d0 - d1) * P.artHunt * 0.3;
           }
+        }
+        if (P.goal && P.goal.hold && !P.goal.units.includes(u.type)) {
+          // 집결 중엔 나머지 병력은 적 포병 사거리 밖에서 기다린다
+          sc -= prog * (u.type === 'tank' ? 1.6 : u.type === 'artillery' ? 0.4 : 1);
+          sc += (here - danger(u, c.x, c.y)) * 4;
+        }
+        if (P.goal && P.goal.units.includes(u.type)) {
+          // 작전 목표(집결지·돌파 지점)로 모인다
+          sc += (dSet(u, P.goal.cells) - dSet(c, P.goal.cells)) * P.goal.w;
+          if (P.goal.bold) sc -= (here - danger(u, c.x, c.y)) * dangerW * 2 * (1 - P.goal.bold); // 돌격 중엔 피해를 덜 겁낸다
         }
         if (P.setup && u.type !== 'artillery' && u.actionsLeft > 1) {
           // 이동 후 남은 행동으로 잡을 수 있는 적 옆으로
@@ -478,10 +489,10 @@
   // 매 턴 처음에 후보 첫 수 K개마다 "내 턴 끝까지 + 상대 턴 전체"를 머릿속으로 끝까지 둬 보고,
   // 상대 응수 뒤의 판세가 가장 좋은 계획을 골라 그대로 실행한다. 실수는 하지 않는다.
   const GREEDY = Object.assign({}, YAM, { blunder: 0, look: 0 });
-  const MAN = { K: 40, myW: 0.6, foeW: 0.8, steps: 80, replan: false };
+  const MAN = { K: 40, myW: 0.6, foeW: 0.8, steps: 80, replan: false, siege: true, calmTurns: 3, massRatio: 0.7, bold: 0.6 };
   const planCache = new WeakMap();
-  function greedyAct(rec) {
-    const P = rec ? Object.assign({}, GREEDY, { rec }) : GREEDY;
+  function greedyAct(rec, strat) {
+    const P = rec || strat ? Object.assign({}, GREEDY, { rec, goal: strat ? strat.goal : null }) : GREEDY;
     return (state, side, rng, unitFilter) => tacticalAct(state, side, rng, unitFilter, P);
   }
   const GREEDY_ACT = greedyAct(null);
@@ -493,8 +504,12 @@
     return c;
   }
   // 상대 턴이 끝나고 내 차례가 왔을 때의 판세
-  function evalTurn(state, side) {
+  function evalTurn(state, side, strat) {
     if (state.winner) return state.winner === side ? 1e6 : state.winner === 'draw' ? 0 : -1e6;
+    let sv = 0;
+    if (strat) {
+      for (const u of M.unitsOf(state, side)) if (strat.goal.units.includes(u.type)) sv -= strat.goal.cells.reduce((m, b) => Math.min(m, cheb(b, u)), 99) * strat.evalW;
+    }
     const foe = M.other(side);
     const mine = M.unitsOf(state, side), enemies = M.unitsOf(state, foe);
     const worth = (u) => VALUE[u.type] * (0.5 + 0.5 * u.hp / u.maxHp);
@@ -522,10 +537,55 @@
     if (rushMe && insideMine === 0) v -= 10 + rushMe * 2; else if (rushMe && insideMine === 1) v -= rushMe;
     if (rushFoe && insideFoe === 0) v += 6 + rushFoe * 2; else if (rushFoe && insideFoe === 1) v += rushFoe * 0.8;
     for (const u of mine) if (u.type !== 'artillery') v += Math.max(0, 12 - dB(u, foe)) * 0.05;
-    return v;
+    return v + sv;
+  }
+  // 상대가 자기 진영에 틀어박혀(포병 벽·몸빵) 나오지 않으면: 약한 측면 하나를 골라
+  // 사거리 밖 집결지에 전차를 모은 뒤, 충분히 모이면 한꺼번에 돌파한다(중점 공격)
+  const stratMemo = new WeakMap();
+  function strategy(state, side) {
+    const foe = M.other(side);
+    const enemies = M.unitsOf(state, foe), mine = M.unitsOf(state, side);
+    const tanks = mine.filter((u) => u.type === 'tank' || u.type === 'bersaglieri');
+    const foeHalf = (e) => (foe === 'black' ? e.y >= 8 : e.y <= 7);
+    const memo = stratMemo.get(state) || { calm: 0, phase: null, flank: null, last: -1 };
+    stratMemo.set(state, memo);
+    if (memo.last !== state.globalTurn) {
+      memo.last = state.globalTurn;
+      memo.calm = enemies.every(foeHalf) ? memo.calm + 1 : 0;
+    }
+    if (memo.calm < MAN.calmTurns || state.players[side].turnCount < 4) { memo.phase = null; return null; }
+    // 오래 버티기만 하면(교착) 남은 병력 전부로 기지 수비병을 노린다
+    if (memo.calm >= MAN.calmTurns * 3 || (tanks.length < 3 && mine.length >= enemies.length)) {
+      return { phase: 'storm', goal: { cells: M.baseCells(foe), units: ['tank', 'bersaglieri', 'infantry', 'banzai'], w: 2, bold: 0.85, storm: true }, evalW: 0.4 };
+    }
+    const arts = enemies.filter((e) => e.type === 'artillery');
+    // 약한 측면: 그쪽 적 HP 합이 작은 쪽
+    const sideHp = (f) => enemies.filter((e) => (f === 'L' ? e.x <= 3 : e.x >= 8)).reduce((t, e) => t + e.hp, 0);
+    if (!memo.flank) memo.flank = sideHp('L') <= sideHp('R') ? 'L' : 'R';
+    const fx = memo.flank === 'L' ? [0, 1, 2] : [9, 10, 11];
+    // 집결지: 측면 열에서 적 포병 사거리(3칸)와 적 유닛 2칸 밖인 가장 적에 가까운 행
+    const dir = side === 'white' ? 1 : -1;
+    let stageY = side === 'white' ? 4 : 11;
+    for (let y = side === 'white' ? 4 : 11; y >= 0 && y < M.ROWS; y += dir) {
+      const ok = fx.every((x) => arts.every((a) => cheb(a, { x, y }) >= 4) && enemies.every((e) => cheb(e, { x, y }) >= 3));
+      if (!ok) break;
+      stageY = y;
+    }
+    const stage = [];
+    for (const x of fx) for (const dy of [0, -dir]) stage.push({ x, y: stageY + dy });
+    const near = tanks.filter((t) => stage.reduce((m, b) => Math.min(m, cheb(b, t)), 99) <= 2).length;
+    if (memo.phase !== 'assault' && near >= Math.max(3, Math.ceil(tanks.length * MAN.massRatio))) memo.phase = 'assault';
+    else if (memo.phase === 'assault' && tanks.length < 3) memo.phase = 'stage';
+    else if (!memo.phase) memo.phase = 'stage';
+    if (memo.phase === 'stage') return { phase: 'stage', goal: { cells: stage, units: ['tank', 'bersaglieri'], w: 1.2, hold: true }, evalW: 0.25 };
+    // 돌파: 측면을 따라 적 포병과 기지로
+    const targets = arts.length ? arts.map((a) => ({ x: a.x, y: a.y })) : M.baseCells(foe);
+    const goalCells = targets.concat(M.baseCells(foe));
+    return { phase: 'assault', goal: { cells: goalCells, units: ['tank', 'bersaglieri'], w: 1.5, bold: MAN.bold }, evalW: 0.3 };
   }
   function planTurn(state, side, rng) {
-    const dry = tacticalAct(state, side, rng, null, Object.assign({}, GREEDY, { dry: true }));
+    const strat = MAN.siege ? strategy(state, side) : null;
+    const dry = tacticalAct(state, side, rng, null, Object.assign({}, GREEDY, { dry: true, goal: strat ? strat.goal : null }));
     if (!dry || !dry.best) return null;
     const top = dry.all.slice().sort((a, b) => b.score - a.score).slice(0, MAN.K);
     let bestPlan = null, bestV = -Infinity;
@@ -533,7 +593,7 @@
       const st = cloneState(state);
       try { first.act(st); } catch (e) { continue; }
       const rec = [first];
-      const mineAct = greedyAct(rec);
+      const mineAct = greedyAct(rec, strat);
       let n = 0;
       while (!st.winner && actor(st) === side && n++ < MAN.steps) {
         if (!stepWith(st, side, mineAct, rng)) break;
@@ -543,7 +603,7 @@
       while (!st.winner && actor(st) === foe && n++ < MAN.steps) {
         if (!stepWith(st, foe, GREEDY_ACT, rng)) break;
       }
-      const v = evalTurn(st, side) + first.score * 0.05;
+      const v = evalTurn(st, side, strat) + first.score * 0.05;
       if (v > bestV) { bestV = v; bestPlan = rec; }
     }
     return bestPlan;
