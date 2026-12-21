@@ -1,0 +1,29 @@
+// AI 테스트: AI끼리 대전해서 멈추거나 규칙 위반 없이 끝나는지
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const M = require('../src/engine.js');
+const AI = require('../src/ai.js');
+
+function rng(seed) { let a = seed; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+test('AI 편성·배치는 항상 규칙에 맞는다 (모든 국가·특성)', () => {
+  for (const [nation, d] of Object.entries(M.NATIONS)) for (const trait of d.traits) for (const side of M.SIDES) {
+    const c = AI.makeSetup('nations', side, 1, rng(7), { nation, trait });
+    assert.deepEqual(M.validateSetup('nations', c, side), [], nation + ' ' + trait + ' ' + side);
+  }
+  assert.deepEqual(M.validateSetup('vanilla', AI.makeSetup('vanilla', 'white', 1, rng(1)), 'white'), []);
+});
+
+test('무타구치 렌야 AI끼리 60판: 모두 승패가 난다', () => {
+  const all = [];
+  for (const [n, d] of Object.entries(M.NATIONS)) for (const t of d.traits) all.push([n, t]);
+  for (let i = 0; i < 60; i++) {
+    const r = rng(i + 1);
+    const [wn, wt] = all[i % all.length];
+    const [bn, bt] = all[(i * 7 + 3) % all.length];
+    const g = M.createGame({ mode: 'nations', white: AI.makeSetup('nations', 'white', 1, r, { nation: wn, trait: wt }), black: AI.makeSetup('nations', 'black', 1, r, { nation: bn, trait: bt }) });
+    let steps = 0;
+    while (!g.winner && steps < 6000) { AI.step(g, AI.actor(g), 1, r); steps++; }
+    assert.ok(g.winner, '게임 ' + i + ' (' + wt + ' vs ' + bt + ') 미종료');
+  }
+});

@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const M = window.MWC;
+  const AI = window.MWC_AI;
   const app = document.getElementById('app');
   const modal = document.getElementById('modal');
   const toastEl = document.getElementById('toast');
@@ -36,7 +37,7 @@
     render();
   }
   const sideKo = (s) => (s === 'white' ? '백색' : '흑색');
-  const ASSET_V = '20261221b'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
+  const ASSET_V = '20261221c'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
   const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg?v=' + ASSET_V, alt: M.TRAITS[trait].name }) : null);
   const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png?v=' + ASSET_V, alt: M.NATIONS[nation].name + ' 국기' }) : null);
 
@@ -76,6 +77,9 @@
   const fresh = () => ({
     screen: 'title',
     mode: 'nations',
+    opp: 'human', // 'human' | 'ai'
+    aiLevel: 1,
+    aiSide: null,
     names: { p1: '플레이어 1', p2: '플레이어 2' },
     chooser: null,
     sides: { white: null, black: null }, // 이름
@@ -186,6 +190,7 @@
   function render() {
     const fn = SCREENS[S.screen];
     app.replaceChildren(fn());
+    scheduleAI();
   }
 
   const SCREENS = {
@@ -193,41 +198,53 @@
       const nameInput = (key) => h('input', { value: S.names[key], maxlength: 16, oninput: (e) => { S.names[key] = e.target.value || (key === 'p1' ? '플레이어 1' : '플레이어 2'); } });
       return h('div', { class: 'screen' },
         h('h2', { text: '새 게임' }),
-        h('p', { class: 'muted', text: '한 화면에서 두 사람이 번갈아 두는 2인용 턴제 전략 게임입니다.' }),
-        h('div', { class: 'row' }, h('label', null, '플레이어 1 ', nameInput('p1')), h('label', null, '플레이어 2 ', nameInput('p2'))),
+        h('p', { class: 'muted', text: '한 화면에서 두 사람이 번갈아 두거나, AI 지휘관과 대전하는 턴제 전략 게임입니다.' }),
+        h('h3', { text: '상대' }),
+        h('div', { class: 'choice-grid' },
+          oppCard('human', '사람과 대전', '한 화면에서 두 사람이 번갈아 둡니다.'),
+          oppCard('ai', 'AI와 대전', '역사 속 지휘관 AI를 골라 상대합니다.')),
+        S.opp === 'ai' ? generalPicker() : null,
+        h('div', { class: 'row' }, h('label', null, (S.opp === 'ai' ? '내 이름 ' : '플레이어 1 '), nameInput('p1')), S.opp === 'ai' ? null : h('label', null, '플레이어 2 ', nameInput('p2'))),
         h('h3', { text: '게임 모드' }),
         h('div', { class: 'choice-grid' },
           modeCard('vanilla', '바닐라 모드', '국가 특성과 특수 능력 없이 기본 병종과 기본 규칙만 사용합니다. 시작 비용은 양쪽 30.'),
           modeCard('nations', '국가 특성 모드', '플레이어마다 국가 하나와 그 국가의 특성 하나를 고릅니다.')),
         h('div', { class: 'row' },
           h('button', { class: 'big', onclick: () => { S.screen = 'rules'; render(); window.scrollTo(0, 0); } }, '규칙서 읽기'),
-          h('button', {
-            class: 'primary big', onclick: () => {
-              S.chooser = Math.random() < 0.5 ? 'p1' : 'p2';
-              S.screen = 'color'; render();
-            },
-          }, '게임 시작')),
+          h('button', { class: 'primary big', onclick: beginSetup }, '게임 시작')),
         h('p', { class: 'muted', text: '처음이라면 규칙서를 먼저 읽어 보세요. 게임 중에도 위의 규칙서 버튼으로 다시 볼 수 있어요.' }));
     },
     rules() {
       return h('div', { class: 'screen' }, rulesContent(),
         h('div', { class: 'row' },
           h('button', { onclick: () => { S.screen = 'title'; render(); } }, '처음 화면으로'),
-          h('button', { class: 'primary big', onclick: () => { S.chooser = Math.random() < 0.5 ? 'p1' : 'p2'; S.screen = 'color'; render(); window.scrollTo(0, 0); } }, '게임 시작')));
+          h('button', { class: 'primary big', onclick: () => { beginSetup(); window.scrollTo(0, 0); } }, '게임 시작')));
     },
     color() {
       const name = S.names[S.chooser];
       const pick = (side) => {
         const otherKey = S.chooser === 'p1' ? 'p2' : 'p1';
         S.sides[side] = name;
-        S.sides[M.other(side)] = S.names[otherKey];
-        S.setupSide = 'white';
-        S.screen = S.mode === 'nations' ? 'nation' : 'handoff';
+        if (S.opp === 'ai') {
+          const g = AI.general(S.aiLevel);
+          S.aiSide = M.other(side);
+          S.sides[S.aiSide] = g.name;
+          const c = AI.makeSetup(S.mode, S.aiSide, S.aiLevel);
+          Object.assign(S.cfg[S.aiSide], { nation: c.nation, trait: c.trait, placed: c.units });
+          S.setupSide = side;
+          S.screen = S.mode === 'nations' ? 'nation' : 'roster';
+        } else {
+          S.sides[M.other(side)] = S.names[otherKey];
+          S.setupSide = 'white';
+          S.screen = S.mode === 'nations' ? 'nation' : 'handoff';
+        }
         render();
       };
       return h('div', { class: 'screen' },
         h('h2', { text: '진영 선택' }),
-        h('p', { class: 'big' }, '무작위로 ', h('b', { text: name }), ' 님이 먼저 진영을 고릅니다.'),
+        S.opp === 'ai'
+          ? h('p', { class: 'big' }, h('b', { text: name }), ' 님, 진영을 고르세요. 상대는 ', h('b', { text: AI.general(S.aiLevel).name }), '입니다.')
+          : h('p', { class: 'big' }, '무작위로 ', h('b', { text: name }), ' 님이 먼저 진영을 고릅니다.'),
         h('p', { class: 'muted', text: '백색이 선공합니다. 다른 플레이어는 남은 색을 받습니다.' }),
         h('div', { class: 'row' },
           h('button', { class: 'primary', onclick: () => pick('white') }, '백색 (선공)'),
@@ -265,7 +282,8 @@
           h('button', { onclick: () => { cfg.nation = null; cfg.trait = null; render(); } }, '국가 다시 고르기'),
           h('button', {
             class: 'primary', disabled: !cfg.trait, onclick: () => {
-              if (side === 'white') { S.setupSide = 'black'; }
+              if (S.opp === 'ai') S.screen = 'roster';
+              else if (side === 'white') { S.setupSide = 'black'; }
               else { S.setupSide = 'white'; S.screen = 'handoff'; }
               render();
             },
@@ -354,7 +372,7 @@
       const done = () => {
         const errs = M.validateSetup(S.mode, { nation: cfg.nation, trait: cfg.trait, units: cfg.placed }, side);
         if (errs.length) { toast(errs[0]); return; }
-        if (side === 'white') { S.setupSide = 'black'; S.screen = 'handoff'; render(); return; }
+        if (side === 'white' && S.opp !== 'ai') { S.setupSide = 'black'; S.screen = 'handoff'; render(); return; }
         startGame();
       };
       return h('div', { class: 'game' },
@@ -373,7 +391,7 @@
               h('button', { onclick: autoPlace, disabled: tray.length === 0 }, '남은 유닛 자동 배치'),
               h('button', { onclick: () => { cfg.placed = []; render(); } }, '모두 회수'),
               h('button', { onclick: () => { S.screen = 'roster'; render(); } }, '편성으로 돌아가기'),
-              h('button', { class: 'primary', disabled: tray.length > 0, onclick: done }, side === 'white' ? '배치 완료 (흑색에게 넘기기)' : '배치 완료 (게임 시작)')))));
+              h('button', { class: 'primary', disabled: tray.length > 0, onclick: done }, side === 'white' && S.opp !== 'ai' ? '배치 완료 (흑색에게 넘기기)' : '배치 완료 (게임 시작)')))));
     },
     reveal() {
       return h('div', { class: 'screen' },
@@ -387,6 +405,51 @@
   function modeCard(mode, title, desc) {
     return h('div', { class: 'card' + (S.mode === mode ? ' selected' : ''), style: 'cursor:pointer', onclick: () => { S.mode = mode; render(); } },
       h('h3', { text: title }), h('div', { class: 'muted', text: desc }));
+  }
+
+  function beginSetup() {
+    if (S.opp === 'ai') S.chooser = 'p1';
+    else S.chooser = Math.random() < 0.5 ? 'p1' : 'p2';
+    S.screen = 'color';
+    render();
+  }
+  function oppCard(opp, title, desc) {
+    return h('div', { class: 'card' + (S.opp === opp ? ' selected' : ''), style: 'cursor:pointer', onclick: () => { S.opp = opp; render(); } },
+      h('h3', { text: title }), h('div', { class: 'muted', text: desc }));
+  }
+  function portrait(g, cls) {
+    return h('img', { class: 'portrait ' + (cls || ''), src: 'src/generals/' + g.img + '.jpg?v=' + ASSET_V, alt: g.name });
+  }
+  function generalPicker() {
+    return h('div', null,
+      h('h3', { text: 'AI 지휘관 (난이도)' }),
+      h('div', { class: 'general-grid' }, AI.GENERALS.map((g) => h('div', {
+        class: 'card general' + (S.aiLevel === g.level ? ' selected' : '') + (g.ready ? '' : ' locked'),
+        style: g.ready ? 'cursor:pointer' : null,
+        onclick: () => { if (!g.ready) { toast(g.name + ' AI는 아직 준비 중입니다.'); return; } S.aiLevel = g.level; render(); },
+      },
+        portrait(g),
+        h('div', { class: 'lv', text: g.level + '단계' }),
+        h('b', { text: g.name }),
+        h('div', { class: 'muted', text: g.ready ? g.style : '준비 중' })))));
+  }
+
+  // ---------- AI 차례 자동 진행 ----------
+  let aiTimer = null;
+  function isAiActing(g) { return S.opp === 'ai' && g && !g.winner && AI.actor(g) === S.aiSide; }
+  function scheduleAI() {
+    const g = S.game;
+    if (aiTimer || S.screen !== 'play' || !isAiActing(g)) return;
+    aiTimer = setTimeout(() => {
+      aiTimer = null;
+      if (S.game !== g || !isAiActing(g)) return;
+      try { AI.step(g, S.aiSide, S.aiLevel); }
+      catch (e) {
+        console.error(e);
+        try { if (M.canEndTurn(g)) M.endTurn(g); else if (g.tempTurn) M.endTempTurn(g); } catch (e2) { console.error(e2); }
+      }
+      render();
+    }, 450);
   }
 
   function trayItems(side) {
@@ -526,6 +589,7 @@
   function onBoardClick(x, y, ctx) {
     const g = S.game;
     if (g.winner) return;
+    if (isAiActing(g)) return;
     const u = M.unitAt(g, x, y);
     const pend = g.pending;
     if (pend) {
@@ -633,7 +697,7 @@
       const info = M.abilityInfo(g, side);
       const statusKo = { available: '사용 가능', locked: '조건 미충족', used: '사용함', active: '발동 중', passive: '상시 적용' };
       let btn = null;
-      if (info && info.usable && !S.ability && !g.pending) {
+      if (info && info.usable && !S.ability && !g.pending && side !== S.aiSide) {
         if (info.trait === 'USA_NUKE' || info.trait === 'USA_GIANT') {
           btn = h('button', {
             class: 'primary', onclick: () => {
@@ -652,6 +716,7 @@
       let extra = null;
       if (info && info.turnsLeft != null && info.status === 'locked') extra = h('div', { class: 'muted', text: info.name + '까지 ' + info.turnsLeft + '턴 남음 (' + sideKo(side) + ' 자기 턴 기준)' });
       boxes.push(h('div', { class: 'box' },
+        side === S.aiSide ? h('div', { class: 'ai-head' }, portrait(AI.general(S.aiLevel), 'small'), h('div', null, h('div', { class: 'lv', text: 'AI ' + S.aiLevel + '단계' }), h('b', { text: AI.general(S.aiLevel).name }))) : null,
         h('h3', null, flag(pl.nation, 'small'), h('span', { class: 'chip ' + side, text: sideKo(side) }), ' ', pl.name, g.drawOffer[side] ? ' · 무승부 제안 중' : ''),
         h('div', { text: (pl.nation ? M.NATIONS[pl.nation].name + ' · ' + M.TRAITS[pl.trait].name : '바닐라') + ' · 잔여 유닛 ' + M.unitsOf(g, side).length + '개' }),
         info ? h('div', null, '특성 상태: ', h('span', { class: 'status ' + info.status, text: statusKo[info.status] })) : null,
@@ -660,13 +725,17 @@
     }
 
     // 턴 버튼
-    if (!g.winner) {
+    if (!g.winner && isAiActing(g)) {
+      boxes.push(h('div', { class: 'box prompt' }, h('b', { text: S.sides[S.aiSide] + ' 지휘 중…' })));
+      const me = M.other(S.aiSide);
+      boxes.push(h('div', { class: 'box btns' }, h('button', { class: 'danger', onclick: () => { if (confirm('항복할까요?')) tryRun(() => M.surrender(g, me)); } }, '항복')));
+    } else if (!g.winner) {
       const cur = g.current;
       boxes.push(h('div', { class: 'box btns' },
         g.tempTurn
           ? h('button', { class: 'primary', onclick: () => tryRun(() => M.endTempTurn(g)) }, '임시 턴 종료')
           : h('button', { class: 'primary', disabled: !M.canEndTurn(g), title: M.canEndTurn(g) ? '' : '유닛을 더 활성화해야 합니다.', onclick: () => { S.sel = null; S.target = null; S.ability = null; tryRun(() => M.endTurn(g)); } }, '턴 종료'),
-        h('button', { class: g.drawOffer[cur] ? 'on' : '', onclick: () => tryRun(() => M.offerDraw(g, cur)) }, g.drawOffer[cur] ? '무승부 제안 철회' : '무승부 제안'),
+        S.opp === 'ai' ? null : h('button', { class: g.drawOffer[cur] ? 'on' : '', onclick: () => tryRun(() => M.offerDraw(g, cur)) }, g.drawOffer[cur] ? '무승부 제안 철회' : '무승부 제안'),
         h('button', { class: 'danger', onclick: () => { if (confirm(sideKo(cur) + ' 플레이어가 항복할까요?')) tryRun(() => M.surrender(g, cur)); } }, '항복')));
     }
     boxes.push(h('div', { class: 'box' }, h('h3', { text: '기록' }),

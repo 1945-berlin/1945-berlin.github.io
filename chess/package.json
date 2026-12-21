@@ -4,6 +4,6 @@
   "description": "현대전 체스 (Modern Warfare Chess) — 2인용 턴제 전략 보드게임 (웹)",
   "private": true,
   "scripts": {
-    "test": "node --test test/engine.test.js"
+    "test": "node --test test/engine.test.js test/ai.test.js"
   }
 }

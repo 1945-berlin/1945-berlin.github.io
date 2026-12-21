@@ -129,3 +129,16 @@ button.on { background: #f3d36b; }
 .trait-img.big { width: 100%; aspect-ratio: 4 / 3; margin-bottom: 10px; }
 .trait-img.small { width: 64px; height: 48px; flex: none; }
 .trait-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 4px; }
+
+/* AI 지휘관 */
+.general-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+@media (max-width: 900px) { .general-grid { grid-template-columns: repeat(3, 1fr); } }
+.card.general { text-align: center; padding: 8px; }
+.card.general b { display: block; font-size: 14px; margin-top: 2px; }
+.card.general.locked { opacity: .45; filter: grayscale(1); }
+.card.general.selected { border: 2px solid #a12a2a; }
+.portrait { display: block; width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 4px; background: #222; }
+.portrait.small { width: 50px; height: 70px; flex: none; }
+.lv { font-size: 12px; font-weight: 700; color: #a12a2a; margin-top: 6px; }
+.ai-head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.ai-head .lv { margin-top: 0; }
