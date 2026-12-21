@@ -162,6 +162,7 @@
       maxActions: st.actions, actionsLeft: st.actions,
       origin: origin || 'roster',
     };
+    if (type === 'tank' && state.players[side] && state.players[side].cavalry) u.cavalry = true;
     if (override) Object.assign(u, override);
     state.units.push(u);
     return u;
@@ -242,6 +243,7 @@
         trait: mode === 'nations' ? c.trait : null,
         budget: budgetOf(mode, c.nation),
         turnCount: 0,
+        cavalry: !!c.cavalry, // 부됸니: 전차가 기병이라 포병 피해 감소 없음
       };
     }
     for (const side of SIDES) {
@@ -378,7 +380,7 @@
   }
   // 포병이 전차·베르살리에리에 주는 피해는 1 줄어든다
   function hitDamage(unit, target) {
-    if (unit.type === 'artillery' && (target.type === 'tank' || target.type === 'bersaglieri')) return Math.max(0, unit.atk - 1);
+    if (unit.type === 'artillery' && ((target.type === 'tank' && !target.cavalry) || target.type === 'bersaglieri')) return Math.max(0, unit.atk - 1);
     return unit.atk;
   }
 

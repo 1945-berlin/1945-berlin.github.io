@@ -114,7 +114,7 @@
         units.push({ type: grant.type, x: c.x, y: c.y, special: true });
       }
     }
-    return { nation, trait, units };
+    return { nation, trait, units, cavalry: !!g.cavalry };
   }
 
   // 맥아더 배치: 기지 옆 수비 보병 3, 전차는 양 측면 앞줄, 포병은 뒤 중앙
@@ -309,7 +309,7 @@
       }
     }
     return {
-      at: (x, y, u) => (u && (u.type === 'tank' || u.type === 'bersaglieri') ? armor : map)[y * M.COLS + x],
+      at: (x, y, u) => (u && ((u.type === 'tank' && !u.cavalry) || u.type === 'bersaglieri') ? armor : map)[y * M.COLS + x],
       kills: (x, y) => kill[y * M.COLS + x] === 1,
     };
   }

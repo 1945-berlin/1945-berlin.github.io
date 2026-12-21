@@ -508,3 +508,10 @@ test('포병 방열: 이동한 포병은 다음 자기 턴이 끝날 때까지 �
   assert.equal(M.artilleryReady(s, art), true, '그다음 자기 턴부터 공격 가능');
   assert.ok(M.legalTargets(s, art).includes(foe));
 });
+
+test('부됸니 기병(전차): 포병 피해 감소 없음', () => {
+  const s = M.createGame({ mode: 'vanilla', white: { units: [U('artillery', 'a1')] }, black: { units: [U('tank', 'a16')], cavalry: true } });
+  const tank = put(s, 'a16', 'a4');
+  assert.equal(tank.cavalry, true);
+  assert.equal(M.previewAttack(s, at(s, 'a1'), tank)[0].dmg, 2);
+});
