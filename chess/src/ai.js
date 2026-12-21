@@ -65,7 +65,7 @@
       roster.tank = Math.floor((budget - 2 - 6) / 2);
       roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
     } else if (g.key === 'yamashita') {
-      const plan = { GER_DEF: [11, 1], GER_BLITZ: [11, 1], JPN_INF: [3, 2], ITA_BERS: [6, 3] }[trait] || [6, 3];
+      const plan = opts.plan || { GER_DEF: [11, 1], GER_BLITZ: [11, 1], JPN_INF: [3, 2], ITA_BERS: [6, 3] }[trait] || [6, 3];
       roster.tank = plan[0];
       roster.artillery = plan[1];
       roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
@@ -315,7 +315,7 @@
   }
 
   // 4단계 야마시타: 실수가 적고, 과신하지 않으며, 다음 행동으로 잡을 수 있는 자리를 노린다
-  const YAM = { garrison: 3, overconfident: 99, dangerW: 0.8, density: 0.3, blunder: 0.15, window: 3, setup: 1, hunt: 0.3, artMove: 3, rush: 6 };
+  const YAM = { garrison: 3, overconfident: 99, dangerW: 0.6, density: 0.3, blunder: 0.15, window: 3, setup: 1, hunt: 0.3, artMove: 3, rush: 6, artHunt: 4 };
   function macarthurAct(state, side, rng, unitFilter) { return tacticalAct(state, side, rng, unitFilter, MAC); }
   function yamashitaAct(state, side, rng, unitFilter) { return tacticalAct(state, side, rng, unitFilter, YAM); }
   function tacticalAct(state, side, rng, unitFilter, P) {
@@ -336,6 +336,7 @@
     const garrison = mine.filter((u) => u.type !== 'tank' && dSet(u, myBase) <= 2);
     // 다음 턴에 기지로 뛰어들 수 있는 적(돌격 대비)
     const rushers = P.rush ? enemies.filter((e) => dSet(e, myBase) <= e.maxActions + 1) : [];
+    const foeArt = P.artHunt ? enemies.filter((e) => e.type === 'artillery') : [];
     const insideNow = mine.filter((m) => M.inBase(side, m.x, m.y)).length;
     const danger = (u, x, y) => {
       if (threat.kills(x, y)) return VALUE[u.type] * 2;
@@ -354,6 +355,7 @@
         let sc = dmg >= t.hp ? VALUE[t.type] * 3 + 2 : (dmg / t.hp) * VALUE[t.type] * 1.5;
         if (u.type === 'banzai') sc -= VALUE.banzai * 2;
         if (raiders.includes(t)) sc += 4;
+        if (P.artHunt && t.type === 'artillery') sc += P.artHunt; // 포병은 보이는 대로 먼저 잡는다
         if (P.rush && rushers.includes(t)) sc += P.rush * (dmg >= t.hp ? 2 : 1);
         consider(sc + bonus + rng() * 0.1, () => M.attack(state, u.id, t.id));
       }
@@ -379,6 +381,17 @@
           if (!fromIn && toIn && insideNow < 2) sc += P.rush;
           if (fromIn && !toIn && insideNow <= 2) sc -= P.rush;
           if (!fromIn && insideNow < 2 && dSet(u, myBase) <= 3) sc += (dSet(u, myBase) - dSet(c, myBase)) * P.rush / 3;
+        }
+        if (P.artHunt && u.type !== 'artillery' && foeArt.length) {
+          // 포병 사냥: 포병은 인접 8칸을 못 쏘므로 붙으면 안전하고 다음에 잡을 수 있다.
+          // 방금 움직여 방열 중인 포병은 더 좋은 먹잇감
+          const ready = (a) => !(a.movedTurn != null && a.movedTurn >= state.players[foe].turnCount);
+          const adj = foeArt.filter((a) => cheb(a, c) === 1 && !M.wallBlocks(state, side, c, a));
+          if (adj.length) sc += P.artHunt * (adj.some((a) => !ready(a)) ? 1.3 : 1) * (u.type === 'tank' || u.type === 'bersaglieri' ? 1 : 0.6);
+          else {
+            const d0 = dSet(u, foeArt), d1 = dSet(c, foeArt);
+            if (d0 <= 5) sc += (d0 - d1) * P.artHunt * 0.3;
+          }
         }
         if (P.setup && u.type !== 'artillery' && u.actionsLeft > 1) {
           // 이동 후 남은 행동으로 잡을 수 있는 적 옆으로
