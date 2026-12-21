@@ -11,7 +11,7 @@
 
   // 지휘관(난이도) 목록. ready: 지금 상대할 수 있는지
   const GENERALS = [
-    { level: 1, key: 'mutaguchi', name: '무타구치 렌야', nation: 'japan', style: '무지성 전진', img: '1_mutaguchi', ready: true },
+    { level: 1, key: 'mutaguchi', name: '무타구치 렌야', nation: 'japan', style: '무지성 전진 (공격도 반쯤 까먹음)', img: '1_mutaguchi', ready: true },
     { level: 2, key: 'budyonny', name: '세묜 부됸니', nation: 'soviet', style: '', img: '2_budyonny', ready: false },
     { level: 3, key: 'macarthur', name: '더글러스 맥아더', nation: 'usa', style: '', img: '3_macarthur', ready: false },
     { level: 4, key: 'yamashita', name: '야마시타 도모유키', nation: 'japan', style: '', img: '4_yamashita', ready: false },
@@ -155,15 +155,15 @@
   }
 
   // ---------- 1단계: 무타구치 렌야 (무지성 전진) ----------
-  // 공격할 수 있으면 아무나 때리고, 아니면 무조건 앞으로. 활성화 수를 채우면 턴 종료.
+  // 공격할 수 있어도 절반은 까먹고, 나머지는 무조건 앞으로. 활성화 수를 채우면 턴 종료.
   function mutaguchiAct(state, side, rng, unitFilter) {
     const mine = shuffle(M.unitsOf(state, side).filter((u) => M.canControl(state, u) && (!unitFilter || unitFilter(u))), rng);
     // 이미 활성화한 유닛을 먼저 쓴다(선택 수 낭비 방지)
     mine.sort((a, b) => (state.activated.includes(b.id) ? 1 : 0) - (state.activated.includes(a.id) ? 1 : 0));
-    // 1) 공격
+    // 1) 공격 — 단, 절반은 적이 코앞에 있어도 까먹고 지나간다
     for (const u of mine) {
       const ts = M.legalTargets(state, u);
-      if (ts.length) {
+      if (ts.length && rng() < 0.5) {
         const t = ts.slice().sort((a, b) => a.hp - b.hp)[0];
         M.attack(state, u.id, t.id);
         return '공격';
