@@ -515,3 +515,17 @@ test('부됸니 기병(전차): 포병 피해 감소 없음', () => {
   assert.equal(tank.cavalry, true);
   assert.equal(M.previewAttack(s, at(s, 'a1'), tank)[0].dmg, 2);
 });
+
+test('장군 특수 능력(지휘): 자기 턴 10번째마다 그 턴만 선택 유닛 +1, 모자라면 있는 만큼', () => {
+  const s = M.createGame({ mode: 'vanilla', white: { units: [U('infantry', 'a1'), U('infantry', 'b1'), U('infantry', 'c1'), U('infantry', 'd1'), U('infantry', 'e1')], command: true }, black: { units: [U('infantry', 'a16')] } });
+  assert.equal(M.maxSelect(s, 'white'), 4);
+  s.players.white.turnCount = 10;
+  assert.equal(M.commandActive(s, 'white'), true);
+  assert.equal(M.maxSelect(s, 'white'), 5);
+  assert.equal(M.requiredActivations(s), 5);
+  s.players.white.turnCount = 11;
+  assert.equal(M.maxSelect(s, 'white'), 4);
+  const n = M.createGame({ mode: 'vanilla', white: { units: [U('infantry', 'a1')] }, black: { units: [U('infantry', 'a16')] } });
+  n.players.white.turnCount = 10;
+  assert.equal(M.maxSelect(n, 'white'), 4, '능력이 없으면 그대로');
+});

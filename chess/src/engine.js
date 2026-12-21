@@ -128,9 +128,17 @@
 
   function maxSelect(state, side) {
     const t = traitOf(state, side);
-    if (t === 'SOV_PEOPLE') return 5;
-    if (t === 'CHN_WAVE') return 6;
-    return 4;
+    const bonus = commandActive(state, side) ? 1 : 0;
+    if (t === 'SOV_PEOPLE') return 5 + bonus;
+    if (t === 'CHN_WAVE') return 6 + bonus;
+    return 4 + bonus;
+  }
+
+  // 장군 특수 능력(만슈타인 '지휘'): 자기 턴 10번째마다 그 턴 하나만 선택 유닛 +1
+  const COMMAND_EVERY = 10;
+  function commandActive(state, side) {
+    const p = state.players && state.players[side];
+    return !!(p && p.command && p.turnCount > 0 && p.turnCount % COMMAND_EVERY === 0 && state.current === side);
   }
 
   function budgetOf(mode, nation) {
@@ -244,6 +252,7 @@
         budget: budgetOf(mode, c.nation),
         turnCount: 0,
         cavalry: !!c.cavalry, // 부됸니: 전차가 기병이라 포병 피해 감소 없음
+        command: !!c.command, // 만슈타인: 10턴마다 선택 유닛 +1
       };
     }
     for (const side of SIDES) {
@@ -526,6 +535,10 @@
       return;
     }
     log(state, sideName(side) + ' 턴 시작 (' + sideName(side) + ' ' + state.players[side].turnCount + '번째 턴)');
+    if (commandActive(state, side)) {
+      log(state, '장군 특수 능력 발동: 이번 턴 움직일 수 있는 유닛 +1');
+      state.events.push({ kind: 'command', side });
+    }
     // 턴 시작 특성
     const trait = traitOf(state, side);
     if (trait === 'ITA_DUCE' && !state.abilityUsed[side] && unitsOf(state, side).length <= 4) {
@@ -790,6 +803,7 @@
   }
 
   return {
+    COMMAND_EVERY, commandActive,
     COLS, ROWS, FILES, SIDES, BOARD, UNIT_TYPES, NATIONS, TRAITS, SPECIAL_GRANTS,
     other, coordName, inBase, baseCells, baseRing, isDeployCell, isSpecialCell,
     unitStats, maxSelect, budgetOf, unitAt, getUnit, unitsOf, traitOf, sideName,

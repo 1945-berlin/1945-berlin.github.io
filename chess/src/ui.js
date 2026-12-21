@@ -37,7 +37,7 @@
     render();
   }
   const sideKo = (s) => (s === 'white' ? '백색' : '흑색');
-  const ASSET_V = '20261221l'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
+  const ASSET_V = '20261221m'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
   const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg?v=' + ASSET_V, alt: M.TRAITS[trait].name }) : null);
   const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png?v=' + ASSET_V, alt: M.NATIONS[nation].name + ' 국기' }) : null);
 
@@ -60,6 +60,9 @@
     else if (type === 'tank' && variant === 'amphibious') { // 수륙양용 전차: 타원 + 아래 물결선
       s.appendChild(svg('ellipse', { cx: 20, cy: 11.5, rx: 9, ry: 4.2, fill: 'none', stroke: fg, 'stroke-width': 1.6 }));
       s.appendChild(svg('path', { d: 'M8 20 q2 -2.6 4 0 t4 0 t4 0 t4 0 t4 0 t4 0', fill: 'none', stroke: fg, 'stroke-width': 1.4 }));
+    } else if (type === 'tank' && variant === 'stug') { // 돌격포: 전차 타원 + 포병 점 (장갑 포병)
+      s.appendChild(svg('ellipse', { cx: 20, cy: 14, rx: 10, ry: 5.5, fill: 'none', stroke: fg, 'stroke-width': 1.6 }));
+      s.appendChild(svg('circle', { cx: 20, cy: 14, r: 2.6, fill: fg }));
     } else if (type === 'tank') s.appendChild(svg('ellipse', { cx: 20, cy: 14, rx: 10, ry: 5.5, fill: 'none', stroke: fg, 'stroke-width': 1.6 }));
     if (type === 'artillery') s.appendChild(svg('circle', { cx: 20, cy: 14, r: 3.6, fill: fg }));
     if (type === 'banzai') { line(5, 24, 20, 4); line(20, 4, 35, 24); } // 대전차: 뒤집힌 V
@@ -175,6 +178,7 @@
         h('ol', null,
           li('턴이 시작되면 턴 시작 특성(티타임, 두체 실각)이 먼저 처리됩니다.'),
           li('서로 다른 유닛을 ', h('b', { text: '반드시 4개' }), ' 골라 행동합니다 (소련 인민의 군대 5개, 중국 6개). 유닛은 처음 행동하는 순간 선택된 것으로 칩니다.'),
+          li('AI 만슈타인의 장군 특수 능력(지휘): 만슈타인의 자기 턴 10번째마다(10, 20, 30…) 그 턴 하나만 움직일 수 있는 유닛이 1개 늘어납니다. 남은 유닛이 모자라면 그만큼만 움직입니다.'),
           li('선택한 유닛끼리는 번갈아 움직여도 됩니다. 남은 유닛이 그보다 적거나 움직일 수 없는 유닛이 있으면 가능한 만큼만 하면 됩니다.'),
           li('다 했으면 직접 ', h('b', { text: '턴 종료' }), ' 버튼을 누릅니다. 필요한 수만큼 활성화하기 전에는 버튼이 눌리지 않습니다.'),
           li('턴 종료 때 기지 점령을 확인하고, 상대 턴으로 넘어갑니다.'))),
@@ -460,9 +464,9 @@
   function unitVariant(u) {
     if (S.opp !== 'ai' || u.side !== S.aiSide || u.type !== 'tank') return null;
     const g = AI.general(S.aiLevel);
-    return g.cavalry ? 'cavalry' : g.amphibious ? 'amphibious' : null;
+    return g.cavalry ? 'cavalry' : g.amphibious ? 'amphibious' : g.stug ? 'stug' : null;
   }
-  function unitName(u) { const v = unitVariant(u); return M.UNIT_TYPES[u.type].name + (v === 'cavalry' ? ' (기병)' : v === 'amphibious' ? ' (수륙양용)' : ''); }
+  function unitName(u) { const v = unitVariant(u); return M.UNIT_TYPES[u.type].name + (v === 'cavalry' ? ' (기병)' : v === 'amphibious' ? ' (수륙양용)' : v === 'stug' ? ' (돌격포)' : ''); }
   function isAiActing(g) { return S.opp === 'ai' && g && !g.winner && AI.actor(g) === S.aiSide; }
   function scheduleAI() {
     const g = S.game;
@@ -500,6 +504,7 @@
       trait: S.mode === 'nations' ? S.cfg[side].trait : null,
       units: S.cfg[side].placed,
       cavalry: S.opp === 'ai' && side === S.aiSide && !!AI.general(S.aiLevel).cavalry, // 부됸니 기병
+      command: S.opp === 'ai' && side === S.aiSide && !!AI.general(S.aiLevel).command, // 만슈타인 장군 특수 능력
     });
     try {
       S.game = M.createGame({ mode: S.mode, white: cfgFor('white'), black: cfgFor('black') });
@@ -748,6 +753,8 @@
         side === S.aiSide ? h('div', { class: 'ai-head' }, portrait(AI.general(S.aiLevel), 'small'), h('div', null, h('div', { class: 'lv', text: 'AI ' + S.aiLevel + '단계' }), h('b', { text: AI.general(S.aiLevel).name }))) : null,
         h('h3', null, flag(pl.nation, 'small'), h('span', { class: 'chip ' + side, text: sideKo(side) }), ' ', pl.name, g.drawOffer[side] ? ' · 무승부 제안 중' : ''),
         h('div', { text: (pl.nation ? M.NATIONS[pl.nation].name + ' · ' + M.TRAITS[pl.trait].name : '바닐라') + ' · 잔여 유닛 ' + M.unitsOf(g, side).length + '개' }),
+        pl.command ? h('div', { class: 'muted' }, h('b', { text: '장군 특수 능력 · 지휘: ' }),
+          M.commandActive(g, side) ? '이번 턴 발동 중 (움직일 수 있는 유닛 +1)' : (M.COMMAND_EVERY - (pl.turnCount % M.COMMAND_EVERY)) + '턴 후 발동 (' + M.COMMAND_EVERY + '턴마다, 그 턴 움직일 수 있는 유닛 +1)') : null,
         info ? h('div', null, '특성 상태: ', h('span', { class: 'status ' + info.status, text: statusKo[info.status] })) : null,
         info ? h('div', { class: 'trait-row' }, traitImg(pl.trait, 'small'), h('div', { class: 'muted', text: info.desc })) : null,
         extra, btn));

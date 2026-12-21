@@ -16,7 +16,8 @@
     { level: 3, key: 'macarthur', name: '더글러스 맥아더', nation: 'usa', trait: 'USA_NUKE', style: '"노병은 죽지 않는다. 다만 사라질 뿐이다."', img: '3_macarthur', ready: true, amphibious: true },
     { level: 4, key: 'yamashita', name: '야마시타 도모유키', nation: null, style: '"예스냐, 노냐?"', img: '4_yamashita', ready: true,
       choices: [['germany', 'GER_DEF'], ['germany', 'GER_BLITZ'], ['japan', 'JPN_INF'], ['italy', 'ITA_BERS']] },
-    { level: 5, key: 'manstein', name: '에리히 폰 만슈타인', nation: 'germany', style: '', img: '5_manstein', ready: false },
+    { level: 5, key: 'manstein', name: '에리히 폰 만슈타인', nation: 'germany', style: '"전쟁은 졌다고 생각할 때까지 지는 것이 아니다."', img: '5_manstein', ready: true,
+      stug: true, command: true, choices: [['germany', 'GER_DEF'], ['germany', 'GER_BLITZ']] },
     { level: 6, key: 'yisunsin', name: '이순신', nation: null, style: '', img: '6_yisunsin', ready: false },
   ];
   const general = (level) => GENERALS.find((g) => g.level === level) || GENERALS[0];
@@ -64,7 +65,7 @@
       roster.artillery = 1;
       roster.tank = Math.floor((budget - 2 - 6) / 2);
       roster.infantry = budget - roster.tank * 2 - roster.artillery * 2;
-    } else if (g.key === 'yamashita') {
+    } else if (g.key === 'yamashita' || g.key === 'manstein') {
       const plan = opts.plan || { GER_DEF: [11, 1], GER_BLITZ: [11, 1], JPN_INF: [3, 2], ITA_BERS: [6, 3] }[trait] || [6, 3];
       roster.tank = plan[0];
       roster.artillery = plan[1];
@@ -85,7 +86,11 @@
     if (trait === 'CHN_WAVE') rows.unshift(M.BOARD.specialRow[side]);
     const cells = [];
     for (const y of rows) for (const x of shuffle([...Array(M.COLS).keys()], rng)) if (M.isDeployCell(side, x, y, trait)) cells.push({ x, y });
-    if ((g.key === 'macarthur' || g.key === 'yamashita') && trait !== 'CHN_WAVE') return macarthurPlace(side, nation, trait, roster, cells, rng);
+    if ((g.key === 'macarthur' || g.key === 'yamashita' || g.key === 'manstein') && trait !== 'CHN_WAVE') {
+      const r = macarthurPlace(side, nation, trait, roster, cells, rng);
+      r.command = !!g.command;
+      return r;
+    }
     // 포병은 뒤쪽, 나머지는 앞쪽
     const order = [];
     for (let i = 0; i < roster.tank; i++) order.push('tank');
@@ -416,8 +421,10 @@
         consider(sc + bonus + rng() * 0.2, (st) => M.move(st, u.id, c.x, c.y));
       }
     }
+    if (P.dry) return { best, all };
     if (!best) return null;
     if (best.score < 0.2 && M.canEndTurn(state) && !state.tempTurn) return null;
+    if (P.rec) { P.rec.push(best.act); best.act(state); return '작전'; }
     // 과신에서 오는 실수: 가끔 최선이 아닌 그럴듯한 수를 둔다
     if (rng() < P.blunder) {
       const ok = all.filter((a) => a.score > best.score - P.window);
@@ -467,22 +474,122 @@
     return v;
   }
 
-  const ACTS = { 1: mutaguchiAct, 2: budyonnyAct, 3: macarthurAct, 4: yamashitaAct };
+  // ---------- 5단계: 에리히 폰 만슈타인 (턴 단위 계획 + 상대 응수까지 내다보기) ----------
+  // 매 턴 처음에 후보 첫 수 K개마다 "내 턴 끝까지 + 상대 턴 전체"를 머릿속으로 끝까지 둬 보고,
+  // 상대 응수 뒤의 판세가 가장 좋은 계획을 골라 그대로 실행한다. 실수는 하지 않는다.
+  const GREEDY = Object.assign({}, YAM, { blunder: 0, look: 0 });
+  const MAN = { K: 40, myW: 0.6, foeW: 0.8, steps: 80, replan: false };
+  const planCache = new WeakMap();
+  function greedyAct(rec) {
+    const P = rec ? Object.assign({}, GREEDY, { rec }) : GREEDY;
+    return (state, side, rng, unitFilter) => tacticalAct(state, side, rng, unitFilter, P);
+  }
+  const GREEDY_ACT = greedyAct(null);
+  function cloneState(state) {
+    const log = state.log, events = state.events;
+    state.log = []; state.events = [];
+    const c = structuredClone(state);
+    state.log = log; state.events = events;
+    return c;
+  }
+  // 상대 턴이 끝나고 내 차례가 왔을 때의 판세
+  function evalTurn(state, side) {
+    if (state.winner) return state.winner === side ? 1e6 : state.winner === 'draw' ? 0 : -1e6;
+    const foe = M.other(side);
+    const mine = M.unitsOf(state, side), enemies = M.unitsOf(state, foe);
+    const worth = (u) => VALUE[u.type] * (0.5 + 0.5 * u.hp / u.maxHp);
+    let v = 0;
+    for (const u of mine) v += worth(u);
+    for (const e of enemies) v -= worth(e);
+    const exposure = (units, tm, w) => {
+      let x = 0;
+      for (const u of units) {
+        if (tm.kills(u.x, u.y)) { x += VALUE[u.type] * 0.8; continue; }
+        const t = tm.at(u.x, u.y, u) * 0.6;
+        x += t >= u.hp ? VALUE[u.type] * 0.7 : t * 0.4;
+      }
+      return x * w;
+    };
+    v -= exposure(mine, threatMap(state, side), MAN.myW);
+    v += exposure(enemies, threatMap(state, foe), MAN.foeW);
+    // 기지: 내 기지는 지키고, 상대 기지는 노린다
+    const base = (sd) => M.baseCells(sd);
+    const dB = (u, sd) => base(sd).reduce((m, b) => Math.min(m, cheb(b, u)), 99);
+    const insideMine = mine.filter((m) => M.inBase(side, m.x, m.y)).length;
+    const insideFoe = enemies.filter((m) => M.inBase(foe, m.x, m.y)).length;
+    const rushMe = enemies.filter((e) => dB(e, side) <= e.maxActions).length;
+    const rushFoe = mine.filter((u) => dB(u, foe) <= u.maxActions).length;
+    if (rushMe && insideMine === 0) v -= 10 + rushMe * 2; else if (rushMe && insideMine === 1) v -= rushMe;
+    if (rushFoe && insideFoe === 0) v += 6 + rushFoe * 2; else if (rushFoe && insideFoe === 1) v += rushFoe * 0.8;
+    for (const u of mine) if (u.type !== 'artillery') v += Math.max(0, 12 - dB(u, foe)) * 0.05;
+    return v;
+  }
+  function planTurn(state, side, rng) {
+    const dry = tacticalAct(state, side, rng, null, Object.assign({}, GREEDY, { dry: true }));
+    if (!dry || !dry.best) return null;
+    const top = dry.all.slice().sort((a, b) => b.score - a.score).slice(0, MAN.K);
+    let bestPlan = null, bestV = -Infinity;
+    for (const first of top) {
+      const st = cloneState(state);
+      try { first.act(st); } catch (e) { continue; }
+      const rec = [first];
+      const mineAct = greedyAct(rec);
+      let n = 0;
+      while (!st.winner && actor(st) === side && n++ < MAN.steps) {
+        if (!stepWith(st, side, mineAct, rng)) break;
+      }
+      const foe = M.other(side);
+      n = 0;
+      while (!st.winner && actor(st) === foe && n++ < MAN.steps) {
+        if (!stepWith(st, foe, GREEDY_ACT, rng)) break;
+      }
+      const v = evalTurn(st, side) + first.score * 0.05;
+      if (v > bestV) { bestV = v; bestPlan = rec; }
+    }
+    return bestPlan;
+  }
+  function mansteinAct(state, side, rng, unitFilter) {
+    if (unitFilter) return GREEDY_ACT(state, side, rng, unitFilter);
+    const key = side + ':' + state.globalTurn + (MAN.replan ? ':' + state.activated.length + ':' + M.unitsOf(state, side).reduce((t, u) => t + u.actionsLeft, 0) : '');
+    let c = planCache.get(state);
+    if (!c || c.key !== key) {
+      const plan = planTurn(state, side, rng);
+      if (!plan) return null;
+      c = { key, plan, i: 0 };
+      planCache.set(state, c);
+    }
+    while (c.i < c.plan.length) {
+      const a = c.plan[c.i++];
+      try { a.act(state); return '작전'; } catch (e) {
+        // 계획이 어긋나면 남은 부분을 새로 세운다
+        const plan = planTurn(state, side, rng);
+        if (!plan) return null;
+        c.plan = plan; c.i = 0;
+      }
+    }
+    return null;
+  }
+
+  const ACTS = { 1: mutaguchiAct, 2: budyonnyAct, 3: macarthurAct, 4: yamashitaAct, 5: mansteinAct };
 
   function step(state, side, level, rng) {
+    return stepWith(state, side, ACTS[level] || mutaguchiAct, rng);
+  }
+
+  function stepWith(state, side, act, rng) {
     rng = rng || Math.random;
     if (state.winner || actor(state) !== side) return null;
     if (state.pending) return handlePending(state, side, rng);
     if (state.tempTurn) {
       const ids = state.tempTurn.unitIds;
-      const did = (ACTS[level] || mutaguchiAct)(state, side, rng, (u) => ids.includes(u.id));
+      const did = act(state, side, rng, (u) => ids.includes(u.id));
       if (did) return did;
       M.endTempTurn(state);
       return '임시 턴 종료';
     }
     const ab = tryAbility(state, side);
     if (ab) return ab;
-    const did = (ACTS[level] || mutaguchiAct)(state, side, rng);
+    const did = act(state, side, rng);
     if (did) return did;
     // 전진할 곳이 없는데 활성화 수가 모자라면 아무 행동이나 해서 채운다
     if (!M.canEndTurn(state)) {
@@ -496,5 +603,5 @@
     throw new Error('AI가 할 수 있는 행동이 없습니다.');
   }
 
-  return { GENERALS, general, actor, makeSetup, step };
+  return { GENERALS, general, actor, makeSetup, step, _tune: { MAN, GREEDY, YAM, MAC } };
 });
