@@ -57,7 +57,7 @@
   const TRAITS = {
     GER_DEF: { name: '기동방어', desc: '모든 독일 전차의 HP가 3에서 4로 증가한다.' },
     GER_BLITZ: { name: '전격전', desc: '모든 독일 전차의 턴당 행동 횟수가 2회에서 3회로 증가한다.' },
-    SOV_GOD: { name: '전쟁의 신', desc: '포병이 7×7 범위 공격 시 대상의 상하좌우 4칸에 있는 적에게 1 추가 피해(아군 제외). 포병이 인접 8칸의 적도 공격할 수 있으며, 인접 공격은 추가 피해가 없다. 마지노선은 추가 피해도 막는다.' },
+    SOV_GOD: { name: '전쟁의 신', desc: '포병이 2칸 이상 떨어진 적을 공격하면 대상의 상하좌우 4칸에 있는 적에게 1 추가 피해(아군 제외). 포병 사거리에 정십자 2칸과 바로 옆 대각선 4칸이 추가되며, 바로 옆 공격은 추가 피해가 없다. 마지노선은 추가 피해도 막는다.' },
     SOV_PEOPLE: { name: '우리는 인민의 군대', desc: '턴당 선택 가능 유닛이 5개. 게임 시작 시 무료 보병 6개를 붉은 선 바로 앞 행에 배치한다.' },
     JPN_INF: { name: '보병의 본령', desc: '모든 일본 보병의 행동 횟수가 1회에서 2회로 증가한다.' },
     JPN_BANZAI: { name: '자돌폭뢰', desc: '특수 보병 3개(HP 1, 공격력 1, 행동 2회) 지급. 공격하면 대상을 HP와 관계없이 제거하고 자신도 제거된다.' },
@@ -402,14 +402,25 @@
     return unit.atk;
   }
 
+  // 포병 사거리 (2026-12-21 패치): 7×7 안에서
+  //  일반: 거리 2~3칸 중 정십자 2칸(상하좌우로 두 칸)과 네 귀퉁이(3,3)·(2,3)·(3,2)를 뺀 24칸
+  //  전쟁의 신: 일반 범위 + 정십자 2칸 + 바로 옆 대각선 4칸 (바로 옆 상하좌우는 불가)
+  function artilleryReach(dx, dy, god) {
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    const d = Math.max(ax, ay);
+    if (d === 0 || d > 3) return false;
+    if (ax + ay >= 5) return false; // 귀퉁이 (3,3) (2,3) (3,2)
+    if (d === 1) return god && ax === 1 && ay === 1;
+    if ((ax === 2 && ay === 0) || (ax === 0 && ay === 2)) return god;
+    return true;
+  }
+
   function canAttackTarget(state, unit, target) {
     if (!target || target.side === unit.side) return false;
     if (!artilleryReady(state, unit)) return false;
     const d = cheb(unit, target);
     if (unit.type === 'artillery') {
-      const god = traitOf(state, unit.side) === 'SOV_GOD';
-      if (d > 3) return false;
-      if (d <= 1 && !god) return false;
+      if (!artilleryReach(target.x - unit.x, target.y - unit.y, traitOf(state, unit.side) === 'SOV_GOD')) return false;
     } else if (d !== 1) return false;
     if (wallBlocks(state, unit.side, unit, target)) return false;
     return true;
@@ -424,8 +435,7 @@
         const d = Math.max(Math.abs(unit.x - x), Math.abs(unit.y - y));
         if (d === 0) continue;
         if (unit.type === 'artillery') {
-          if (d > 3) continue;
-          if (d <= 1 && traitOf(state, unit.side) !== 'SOV_GOD') continue;
+          if (!artilleryReach(x - unit.x, y - unit.y, traitOf(state, unit.side) === 'SOV_GOD')) continue;
         } else if (d !== 1) continue;
         if (wallBlocks(state, unit.side, unit, { x, y })) continue;
         const occ = unitAt(state, x, y);
@@ -812,7 +822,7 @@
   }
 
   return {
-    COMMAND_EVERY, commandActive,
+    COMMAND_EVERY, commandActive, artilleryReach,
     COLS, ROWS, FILES, SIDES, BOARD, UNIT_TYPES, NATIONS, TRAITS, SPECIAL_GRANTS,
     other, coordName, inBase, baseCells, baseRing, isDeployCell, isSpecialCell,
     unitStats, maxSelect, budgetOf, unitAt, getUnit, unitsOf, traitOf, sideName,

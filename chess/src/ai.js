@@ -302,8 +302,7 @@
         if (d === 0) continue;
         let hits = 0;
         if (e.type === 'artillery') {
-          const god = M.traitOf(state, foe) === 'SOV_GOD';
-          if (d <= 3 && (d >= 2 || god)) hits = 1;
+          if (M.artilleryReach(x - e.x, y - e.y, M.traitOf(state, foe) === 'SOV_GOD')) hits = 1;
         } else if (d <= A) hits = A - (d - 1);
         if (!hits) continue;
         if (e.type === 'banzai') kill[y * M.COLS + x] = 1;

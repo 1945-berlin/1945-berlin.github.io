@@ -147,3 +147,11 @@ button.on { background: #f3d36b; }
 .card.ai-nation { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 14px; }
 .card.ai-nation.selected { border: 2px solid #a12a2a; }
 .dice { width: 30px; text-align: center; font-size: 18px; }
+
+/* 포병 사거리 그림 */
+.reach-wrap { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0 4px; }
+.reach-box { text-align: center; }
+.reach { display: grid; grid-template-columns: repeat(7, 22px); grid-template-rows: repeat(7, 22px); border: 1px solid #999; margin-bottom: 4px; }
+.reach .r { border: 1px solid #ddd; font-size: 13px; line-height: 20px; text-align: center; color: #c33; background: #f4f1e4; }
+.reach .r.me { color: #111; background: #ffd54a; }
+.reach .r.god { background: #fff27a; }

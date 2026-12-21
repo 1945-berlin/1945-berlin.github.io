@@ -66,17 +66,17 @@ test('보병 공격, 확정 피해, 공격자는 제자리, HP 0이면 제거', 
   assert.equal(a.actionsLeft, 0);
 });
 
-test('포병: 7×7 범위, 인접 불가, 차단 없음 (전차에는 피해 1)', () => {
+test('포병: 7×7 안 24칸, 인접 불가, 차단 없음 (전차에는 피해 1)', () => {
   const s = vanilla([U('artillery', 'b2'), U('infantry', 'k1')], [U('tank', 'a16'), U('infantry', 'l16'), U('infantry', 'k16')]);
   const art = at(s, 'b2');
-  put(s, 'a16', 'e5'); // 거리 3
+  put(s, 'a16', 'e3'); // 거리 3 (3,1)
   put(s, 'l16', 'c3'); // 인접
   put(s, 'k16', 'f2'); // 거리 4
-  assert.ok(M.canAttackTarget(s, art, at(s, 'e5')));
+  assert.ok(M.canAttackTarget(s, art, at(s, 'e3')));
   assert.ok(!M.canAttackTarget(s, art, at(s, 'c3')), '일반 포병은 인접 공격 불가');
   assert.ok(!M.canAttackTarget(s, art, at(s, 'f2')));
-  M.attack(s, art.id, at(s, 'e5').id);
-  assert.equal(at(s, 'e5').hp, 2, '전차 HP 3 - (2-1)');
+  M.attack(s, art.id, at(s, 'e3').id);
+  assert.equal(at(s, 'e3').hp, 2, '전차 HP 3 - (2-1)');
 });
 
 test('전차 행동 2회: 공격→이동, 3개 선택 제한과 중복 선택 불가', () => {
@@ -164,19 +164,19 @@ test('독일: 기동방어 HP 4, 전격전 행동 3', () => {
 test('소련 전쟁의 신: 십자 추가 피해(적만), 인접 공격 허용·십자 없음', () => {
   const s = game({ nation: 'soviet', trait: 'SOV_GOD', units: [U('artillery', 'a1'), U('infantry', 'l1')] },
     { units: [U('tank', 'a16'), U('infantry', 'b16'), U('infantry', 'c16'), U('infantry', 'd16'), U('infantry', 'j16')] });
-  put(s, 'a16', 'd4'); // 대상 거리 3
-  put(s, 'b16', 'd5'); // 위 (적)
-  put(s, 'c16', 'e5'); // 대각선 (제외)
-  put(s, 'd16', 'b2'); // 인접 적
-  put(s, 'l1', 'c4'); // 왼쪽 (아군, 피해 없음)
+  put(s, 'a16', 'd2'); // 대상 거리 3 (3,1)
+  put(s, 'b16', 'd3'); // 위 (적)
+  put(s, 'c16', 'e3'); // 대각선 (제외)
+  put(s, 'd16', 'b5'); // 다른 곳
+  put(s, 'l1', 'c2'); // 왼쪽 (아군, 피해 없음)
   const art = at(s, 'a1');
-  const prev = M.previewAttack(s, art, at(s, 'd4'));
-  assert.deepEqual(prev.map((p) => [p.at, p.dmg]), [['d4', 1], ['d5', 1]], '대상이 전차라 주 피해 1');
-  M.attack(s, art.id, at(s, 'd4').id);
-  assert.equal(at(s, 'd4').hp, 3);
-  assert.equal(at(s, 'd5').hp, 1);
-  assert.equal(at(s, 'e5').hp, 2);
-  assert.equal(at(s, 'c4').hp, 2);
+  const prev = M.previewAttack(s, art, at(s, 'd2'));
+  assert.deepEqual(prev.map((p) => [p.at, p.dmg]), [['d2', 1], ['d3', 1]], '대상이 전차라 주 피해 1');
+  M.attack(s, art.id, at(s, 'd2').id);
+  assert.equal(at(s, 'd2').hp, 3);
+  assert.equal(at(s, 'd3').hp, 1);
+  assert.equal(at(s, 'e3').hp, 2);
+  assert.equal(at(s, 'c2').hp, 2);
   const s2 = game({ nation: 'soviet', trait: 'SOV_GOD', units: [U('artillery', 'a1')] }, { units: [U('infantry', 'a16'), U('infantry', 'b16')] });
   put(s2, 'a16', 'b2'); put(s2, 'b16', 'b3');
   const prev2 = M.previewAttack(s2, at(s2, 'a1'), at(s2, 'b2'));
@@ -439,7 +439,7 @@ test('공격 범위 표시: 보병 인접 8칸, 포병 7×7에서 인접 제외,
   assert.equal(r1.length, 7, '보드 안 8칸 중 아군 c2 제외');
   assert.ok(!r1.includes('c2'));
   const r2 = M.attackRange(s, at(s, 'h3'));
-  assert.equal(r2.length, 7 * 6 - 3 * 3 + 0, '7×7 중 보드 밖(1행 아래) 제외, 인접 3×3 제외');
+  assert.equal(r2.length, 24 - 3, '24칸 중 보드 밖(아래 3칸) 제외');
 });
 
 test('중국 인민 웨이브: 붉은 선 바로 앞 한 행에도 일반 배치 가능', () => {
@@ -553,4 +553,16 @@ test('마지노선 붕괴: 녹색 영역 안의 프랑스 병력은 증발', () 
   assert.equal(s.maginot.active, false);
   assert.ok(!s.units.includes(inGreen), '녹색 영역 보병 증발');
   assert.ok(s.units.includes(inHole));
+});
+
+test('포병 사거리 패치: 귀퉁이·정십자 2칸 제외, 전쟁의 신은 정십자 2칸과 바로 옆 대각선 추가', () => {
+  const R = M.artilleryReach;
+  let n = 0, g = 0;
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { if (R(dx, dy, false)) n++; if (R(dx, dy, true)) g++; }
+  assert.equal(n, 24);
+  assert.equal(g, 32);
+  for (const [dx, dy] of [[3, 3], [2, 3], [3, 2], [0, 2], [2, 0], [1, 0], [1, 1]]) assert.ok(!R(dx, dy, false), dx + ',' + dy);
+  for (const [dx, dy] of [[0, 3], [3, 0], [1, 3], [3, 1], [2, 2], [1, 2], [2, 1]]) assert.ok(R(dx, dy, false), dx + ',' + dy);
+  assert.ok(R(0, 2, true) && R(-2, 0, true) && R(1, 1, true) && R(-1, -1, true));
+  assert.ok(!R(1, 0, true) && !R(0, -1, true) && !R(3, 3, true) && !R(2, 3, true));
 });

@@ -37,9 +37,19 @@
     render();
   }
   const sideKo = (s) => (s === 'white' ? '백색' : '흑색');
-  const ASSET_V = '20261221o'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
+  const ASSET_V = '20261221p'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
   const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg?v=' + ASSET_V, alt: M.TRAITS[trait].name }) : null);
   const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png?v=' + ASSET_V, alt: M.NATIONS[nation].name + ' 국기' }) : null);
+
+  // 포병 사거리 그림 (7×7)
+  function reachGrid(god, label) {
+    const g = h('div', { class: 'reach' });
+    for (let dy = 3; dy >= -3; dy--) for (let dx = -3; dx <= 3; dx++) {
+      const c = dx === 0 && dy === 0 ? 'me' : M.artilleryReach(dx, dy, god) ? (god && !M.artilleryReach(dx, dy, false) ? 'god' : 'on') : '';
+      g.appendChild(h('div', { class: 'r ' + c, text: c === 'me' ? '●' : c ? '×' : '' }));
+    }
+    return h('div', { class: 'reach-box' }, g, h('div', { class: 'muted', text: label + (god ? ' (노란 칸 추가)' : '') }));
+  }
 
   // ---------- NATO 기호 ----------
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -132,7 +142,7 @@
     })));
     const unitRow = (type) => {
       const t = M.UNIT_TYPES[type];
-      const range = type === 'artillery' ? '7×7 (인접 8칸 제외)' : '인접 8칸';
+      const range = type === 'artillery' ? '7×7 안 24칸 (아래 그림)' : '인접 8칸';
       return h('tr', null, h('td', null, sym(type)), h('td', { text: t.name }), h('td', { text: type === 'banzai' || type === 'bersaglieri' ? '무료' : t.cost }),
         h('td', { text: t.hp }), h('td', { text: t.atk }), h('td', { text: t.actions }), h('td', { text: range }));
     };
@@ -171,7 +181,8 @@
           li('모든 유닛은 체스의 킹처럼 8방향으로 한 칸 움직입니다. 다른 유닛이 있는 칸으로는 갈 수 없습니다.'),
           li('이동 1번, 공격 1번이 각각 행동 1회를 씁니다. 행동이 2회 이상인 유닛은 이동·공격을 원하는 순서로 섞어 쓸 수 있고, 다 쓰지 않아도 됩니다.'),
           li('공격하면 공격력만큼 상대 HP가 줄고, 0 이하가 되면 바로 제거됩니다. 공격한 유닛은 제자리에 남습니다.'),
-          li('포병은 자기를 중심으로 7×7 범위의 적을 공격합니다. 중간에 유닛이 있어도 막히지 않지만, 바로 옆 8칸은 공격할 수 없습니다.'),
+          li('포병은 자기를 중심으로 7×7 안의 정해진 24칸을 공격합니다(아래 그림). 중간에 유닛이 있어도 막히지 않습니다. 바로 옆 8칸, 상하좌우로 두 칸, 네 귀퉁이는 공격할 수 없습니다. 소련 전쟁의 신은 상하좌우 두 칸과 바로 옆 대각선 4칸도 공격합니다.'),
+          h('div', { class: 'reach-wrap' }, reachGrid(false, '일반 포병'), reachGrid(true, '전쟁의 신')),
           li('포병이 전차와 베르살리에리에 주는 피해는 1 줄어듭니다. 단, AI 부됸니의 기병(전차)은 감소 없이 그대로 받습니다.'),
           li('포병은 이동하면 방열이 필요해서, 다음 자기 턴이 끝날 때까지 공격할 수 없습니다.'))),
       sec('6. 턴 진행',
