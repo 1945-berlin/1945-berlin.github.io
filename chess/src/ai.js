@@ -11,7 +11,7 @@
 
   // 지휘관(난이도) 목록. ready: 지금 상대할 수 있는지
   const GENERALS = [
-    { level: 1, key: 'mutaguchi', name: '무타구치 렌야', nation: 'japan', style: '무지성 전진 (공격도 반쯤 까먹음)', img: '1_mutaguchi', ready: true },
+    { level: 1, key: 'mutaguchi', name: '무타구치 렌야', nation: 'japan', style: '"일본인은 원래 초식동물이다. 풀을 뜯어 먹으며 진격하라."', img: '1_mutaguchi', ready: true },
     { level: 2, key: 'budyonny', name: '세묜 부됸니', nation: 'soviet', style: '', img: '2_budyonny', ready: false },
     { level: 3, key: 'macarthur', name: '더글러스 맥아더', nation: 'usa', style: '', img: '3_macarthur', ready: false },
     { level: 4, key: 'yamashita', name: '야마시타 도모유키', nation: 'japan', style: '', img: '4_yamashita', ready: false },
