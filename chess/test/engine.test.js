@@ -520,18 +520,26 @@ test('부됸니 기병(전차): 포병 피해 감소 없음', () => {
   assert.equal(M.previewAttack(s, at(s, 'a1'), tank)[0].dmg, 2);
 });
 
-test('장군 특수 능력(지휘): 자기 턴 10번째마다 그 턴만 선택 유닛 +1, 모자라면 있는 만큼', () => {
-  const s = M.createGame({ mode: 'vanilla', white: { units: [U('infantry', 'a1'), U('infantry', 'b1'), U('infantry', 'c1'), U('infantry', 'd1'), U('infantry', 'e1')], command: true }, black: { units: [U('infantry', 'a16')] } });
+test('장군 특수 능력(지휘): 자기 턴 8번째마다 그 턴만 선택 유닛 +2, 모자라면 있는 만큼, 시작 비용 +6', () => {
+  const five = [U('infantry', 'a1'), U('infantry', 'b1'), U('infantry', 'c1'), U('infantry', 'd1'), U('infantry', 'e1')];
+  const s = M.createGame({ mode: 'vanilla', white: { units: five, command: true }, black: { units: [U('infantry', 'a16')] } });
   assert.equal(M.maxSelect(s, 'white'), 4);
-  s.players.white.turnCount = 10;
+  s.players.white.turnCount = 8;
   assert.equal(M.commandActive(s, 'white'), true);
-  assert.equal(M.maxSelect(s, 'white'), 5);
-  assert.equal(M.requiredActivations(s), 5);
-  s.players.white.turnCount = 11;
+  assert.equal(M.maxSelect(s, 'white'), 6);
+  assert.equal(M.requiredActivations(s), 5, '유닛이 5개뿐이면 5개만');
+  s.players.white.turnCount = 10;
   assert.equal(M.maxSelect(s, 'white'), 4);
+  s.players.white.turnCount = 16;
+  assert.equal(M.maxSelect(s, 'white'), 6);
   const n = M.createGame({ mode: 'vanilla', white: { units: [U('infantry', 'a1')] }, black: { units: [U('infantry', 'a16')] } });
-  n.players.white.turnCount = 10;
+  n.players.white.turnCount = 8;
   assert.equal(M.maxSelect(n, 'white'), 4, '능력이 없으면 그대로');
+  assert.equal(s.players.white.budget, 36);
+  const many = []; for (let x = 0; x < 12; x++) for (const y of [1, 2, 3, 4]) { const c = U('infantry', 'abcdefghijkl'[x] + y); if (M.isDeployCell('white', c.x, c.y)) many.push(c); }
+  const cfg = { nation: 'germany', trait: 'GER_DEF', units: many.slice(0, 33).map((u) => u) };
+  assert.ok(M.validateSetup('nations', Object.assign({ command: true }, cfg), 'white').length === 0, '만슈타인은 33도 가능');
+  assert.ok(M.validateSetup('nations', cfg, 'white').length > 0, '일반은 30 초과 불가');
 });
 
 test('마지노선 가운데 f·g 2칸은 뚫려 있고, d·e·h·i 벽은 막는다 (모서리 대각선도 차단)', () => {

@@ -37,7 +37,7 @@
     render();
   }
   const sideKo = (s) => (s === 'white' ? '백색' : '흑색');
-  const ASSET_V = '20261222a'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
+  const ASSET_V = '20261222b'; // 이미지 바꿀 때 올려서 브라우저 캐시 무효화
   const traitImg = (trait, cls) => (trait ? h('img', { class: 'trait-img ' + (cls || ''), src: 'src/traits/' + trait + '.jpg?v=' + ASSET_V, alt: M.TRAITS[trait].name }) : null);
   const flag = (nation, cls) => (nation ? h('img', { class: 'flag ' + (cls || ''), src: 'src/flags/' + nation + '.png?v=' + ASSET_V, alt: M.NATIONS[nation].name + ' 국기' }) : null);
 
@@ -189,7 +189,7 @@
         h('ol', null,
           li('턴이 시작되면 턴 시작 특성(티타임, 두체 실각)이 먼저 처리됩니다.'),
           li('서로 다른 유닛을 ', h('b', { text: '반드시 4개' }), ' 골라 행동합니다 (소련 인민의 군대 5개, 중국 6개). 유닛은 처음 행동하는 순간 선택된 것으로 칩니다.'),
-          li('AI 만슈타인의 장군 특수 능력(지휘): 만슈타인의 자기 턴 10번째마다(10, 20, 30…) 그 턴 하나만 움직일 수 있는 유닛이 1개 늘어납니다. 남은 유닛이 모자라면 그만큼만 움직입니다.'),
+          li('AI 만슈타인의 장군 특수 능력(지휘): 시작 비용이 6 더 많고, 만슈타인의 자기 턴 8번째마다(8, 16, 24…) 그 턴 하나만 움직일 수 있는 유닛이 2개 늘어납니다. 남은 유닛이 모자라면 그만큼만 움직입니다.'),
           li('선택한 유닛끼리는 번갈아 움직여도 됩니다. 남은 유닛이 그보다 적거나 움직일 수 없는 유닛이 있으면 가능한 만큼만 하면 됩니다.'),
           li('다 했으면 직접 ', h('b', { text: '턴 종료' }), ' 버튼을 누릅니다. 필요한 수만큼 활성화하기 전에는 버튼이 눌리지 않습니다.'),
           li('턴 종료 때 기지 점령을 확인하고, 상대 턴으로 넘어갑니다.'))),
@@ -765,7 +765,7 @@
         h('h3', null, flag(pl.nation, 'small'), h('span', { class: 'chip ' + side, text: sideKo(side) }), ' ', pl.name, g.drawOffer[side] ? ' · 무승부 제안 중' : ''),
         h('div', { text: (pl.nation ? M.NATIONS[pl.nation].name + ' · ' + M.TRAITS[pl.trait].name : '바닐라') + ' · 잔여 유닛 ' + M.unitsOf(g, side).length + '개' }),
         pl.command ? h('div', { class: 'muted' }, h('b', { text: '장군 특수 능력 · 지휘: ' }),
-          M.commandActive(g, side) ? '이번 턴 발동 중 (움직일 수 있는 유닛 +1)' : (M.COMMAND_EVERY - (pl.turnCount % M.COMMAND_EVERY)) + '턴 후 발동 (' + M.COMMAND_EVERY + '턴마다, 그 턴 움직일 수 있는 유닛 +1)') : null,
+          M.commandActive(g, side) ? '이번 턴 발동 중 (움직일 수 있는 유닛 +' + M.COMMAND_BONUS + ')' : (M.COMMAND_EVERY - (pl.turnCount % M.COMMAND_EVERY)) + '턴 후 발동 (' + M.COMMAND_EVERY + '턴마다, 그 턴 움직일 수 있는 유닛 +' + M.COMMAND_BONUS + ')') : null,
         info ? h('div', null, '특성 상태: ', h('span', { class: 'status ' + info.status, text: statusKo[info.status] })) : null,
         info ? h('div', { class: 'trait-row' }, traitImg(pl.trait, 'small'), h('div', { class: 'muted', text: info.desc })) : null,
         extra, btn));

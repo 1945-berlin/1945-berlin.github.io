@@ -128,14 +128,17 @@
 
   function maxSelect(state, side) {
     const t = traitOf(state, side);
-    const bonus = commandActive(state, side) ? 1 : 0;
+    const bonus = commandActive(state, side) ? COMMAND_BONUS : 0;
     if (t === 'SOV_PEOPLE') return 5 + bonus;
     if (t === 'CHN_WAVE') return 6 + bonus;
     return 4 + bonus;
   }
 
-  // 장군 특수 능력(만슈타인 '지휘'): 자기 턴 10번째마다 그 턴 하나만 선택 유닛 +1
-  const COMMAND_EVERY = 10;
+  // 장군 특수 능력(만슈타인 '지휘'): 자기 턴 8번째마다 그 턴 하나만 선택 유닛 +2,
+  // 그리고 시작 비용 +6 (2026-12-22 버프)
+  const COMMAND_EVERY = 8;
+  const COMMAND_BONUS = 2;
+  const COMMAND_BUDGET = 6;
   function commandActive(state, side) {
     const p = state.players && state.players[side];
     return !!(p && p.command && p.turnCount > 0 && p.turnCount % COMMAND_EVERY === 0 && state.current === side);
@@ -190,7 +193,7 @@
       else if (!NATIONS[cfg.nation].traits.includes(cfg.trait)) errors.push('특성을 선택해야 합니다.');
     }
     const trait = nations ? cfg.trait : null;
-    const budget = budgetOf(mode, cfg.nation);
+    const budget = budgetOf(mode, cfg.nation) + (cfg.command ? COMMAND_BUDGET : 0);
     const grant = trait && SPECIAL_GRANTS[trait];
     const units = cfg.units || [];
     const occupied = new Set();
@@ -249,7 +252,7 @@
         name: c.name || (side === 'white' ? '백색' : '흑색'),
         nation: mode === 'nations' ? c.nation : null,
         trait: mode === 'nations' ? c.trait : null,
-        budget: budgetOf(mode, c.nation),
+        budget: budgetOf(mode, c.nation) + (c.command ? COMMAND_BUDGET : 0),
         turnCount: 0,
         cavalry: !!c.cavalry, // 부됸니: 전차가 기병이라 포병 피해 감소 없음
         command: !!c.command, // 만슈타인: 10턴마다 선택 유닛 +1
@@ -555,7 +558,7 @@
     }
     log(state, sideName(side) + ' 턴 시작 (' + sideName(side) + ' ' + state.players[side].turnCount + '번째 턴)');
     if (commandActive(state, side)) {
-      log(state, '장군 특수 능력 발동: 이번 턴 움직일 수 있는 유닛 +1');
+      log(state, '장군 특수 능력 발동: 이번 턴 움직일 수 있는 유닛 +' + COMMAND_BONUS);
       state.events.push({ kind: 'command', side });
     }
     // 턴 시작 특성
@@ -827,7 +830,7 @@
   }
 
   return {
-    COMMAND_EVERY, commandActive, artilleryReach,
+    COMMAND_EVERY, COMMAND_BONUS, COMMAND_BUDGET, commandActive, artilleryReach,
     COLS, ROWS, FILES, SIDES, BOARD, UNIT_TYPES, NATIONS, TRAITS, SPECIAL_GRANTS,
     other, coordName, inBase, baseCells, baseRing, isDeployCell, isSpecialCell,
     unitStats, maxSelect, budgetOf, unitAt, getUnit, unitsOf, traitOf, sideName,

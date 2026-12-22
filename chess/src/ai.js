@@ -56,7 +56,7 @@
       nation = opts.nation || g.nation || pick(Object.keys(M.NATIONS), rng);
       trait = opts.trait || (!opts.nation && g.trait) || pick(M.NATIONS[nation].traits, rng);
     }
-    const budget = M.budgetOf(mode, nation);
+    const budget = M.budgetOf(mode, nation) + (g.command ? M.COMMAND_BUDGET : 0);
     // 무타구치: 보병 위주 대군, 전차 조금, 포병 조금
     const roster = { infantry: 0, tank: 0, artillery: 0 };
     if (trait === 'CHN_WAVE') roster.infantry = budget;
@@ -119,7 +119,7 @@
         units.push({ type: grant.type, x: c.x, y: c.y, special: true });
       }
     }
-    return { nation, trait, units, cavalry: !!g.cavalry };
+    return { nation, trait, units, cavalry: !!g.cavalry, command: !!g.command };
   }
 
   // 맥아더 배치: 기지 옆 수비 보병 3, 전차는 양 측면 앞줄, 포병은 뒤 중앙
