@@ -372,12 +372,19 @@
         let sc = 0;
         const prog = dSet(u, foeBase) - dSet(c, foeBase);
         sc += prog * (u.type === 'tank' ? 1.6 : u.type === 'artillery' ? 0.4 : 1);
+        if (P.screen && u.type === 'infantry') {
+          // 보병이 전차 앞에 서서 먼저 맞는다(보전 합동)
+          sc += prog * P.screen;
+          const myTanks = mine.filter((m) => m.type === 'tank');
+          const fw = side === 'white' ? 1 : -1;
+          if (myTanks.some((t) => Math.abs(t.x - c.x) <= 1 && (c.y - t.y) * fw >= 1 && (c.y - t.y) * fw <= 2)) sc += P.screen;
+        }
         if (enemies.length) {
           const hunt = dSet(u, enemies) - dSet(c, enemies);
           sc += hunt * (P.hunt ? (endgame ? 2 : P.hunt) : 0) * (u.type === 'artillery' && dSet(c, enemies) < 2 ? -1 : 1);
         }
         sc -= density(c.x, c.y) * P.density * (u.type === 'tank' ? 1 : 0.5); // 단단한 적 무리는 건너뛴다
-        sc += (here - danger(u, c.x, c.y)) * dangerW * 2;
+        sc += (here - danger(u, c.x, c.y)) * dangerW * 2 * (P.screen && u.type === 'tank' ? 1 + P.screen * 0.5 : 1);
         if (M.inBase(foe, c.x, c.y)) sc += 6;
         if (inFoeBase && !M.inBase(foe, c.x, c.y)) sc -= 8;
         if (rushers.length && u.type !== 'artillery') {
@@ -488,13 +495,13 @@
   // 매 턴 처음에 후보 첫 수 K개마다 "내 턴 끝까지 + 상대 턴 전체"를 머릿속으로 끝까지 둬 보고,
   // 상대 응수 뒤의 판세가 가장 좋은 계획을 골라 그대로 실행한다. 실수는 하지 않는다.
   const GREEDY = Object.assign({}, YAM, { blunder: 0, look: 0 });
-  const MAN = { K: 40, myW: 0.6, foeW: 0.8, steps: 80, replan: false, siege: true, calmTurns: 3, massRatio: 0.7, bold: 0.6, depth2: false, plans: {} };
+  const MAN = { K: 40, myW: 0.6, foeW: 0.8, steps: 80, replan: false, siege: true, calmTurns: 3, massRatio: 0.7, bold: 0.6, depth2: false, plans: {}, screen: 1 };
   const planCache = new WeakMap();
   function greedyAct(rec, strat) {
-    const P = rec || strat ? Object.assign({}, GREEDY, { rec, goal: strat ? strat.goal : null }) : GREEDY;
+    const P = Object.assign({}, GREEDY, { rec, goal: strat ? strat.goal : null, screen: MAN.screen });
     return (state, side, rng, unitFilter) => tacticalAct(state, side, rng, unitFilter, P);
   }
-  const GREEDY_ACT = greedyAct(null);
+  const GREEDY_ACT = (state, side, rng, unitFilter) => tacticalAct(state, side, rng, unitFilter, GREEDY);
   function cloneState(state) {
     const log = state.log, events = state.events;
     state.log = []; state.events = [];
@@ -589,7 +596,7 @@
   }
   function planTurn(state, side, rng) {
     const strat = MAN.siege ? strategy(state, side) : null;
-    const dry = tacticalAct(state, side, rng, null, Object.assign({}, GREEDY, { dry: true, goal: strat ? strat.goal : null }));
+    const dry = tacticalAct(state, side, rng, null, Object.assign({}, GREEDY, { dry: true, goal: strat ? strat.goal : null, screen: MAN.screen }));
     if (!dry || !dry.best) return null;
     const top = dry.all.slice().sort((a, b) => b.score - a.score).slice(0, MAN.K);
     let bestPlan = null, bestV = -Infinity;
