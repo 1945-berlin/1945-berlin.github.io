@@ -14,7 +14,7 @@
     { level: 1, key: 'mutaguchi', name: '무타구치 렌야', nation: 'japan', style: '"일본인은 원래 초식동물이다. 풀을 뜯어 먹으며 진격하라."', img: '1_mutaguchi', ready: true },
     { level: 2, key: 'budyonny', name: '세묜 부됸니', nation: 'soviet', trait: 'SOV_PEOPLE', style: '"전차는 쓸모없다."', img: '2_budyonny', ready: true, cavalry: true },
     { level: 3, key: 'macarthur', name: '더글러스 맥아더', nation: 'usa', trait: 'USA_NUKE', style: '"노병은 죽지 않는다. 다만 사라질 뿐이다."', img: '3_macarthur', ready: true, amphibious: true },
-    { level: 4, key: 'yamashita', name: '야마시타 도모유키', nation: null, style: '"예스냐, 노냐?"', img: '4_yamashita', ready: true,
+    { level: 4, key: 'yamashita', name: '야마시타 도모유키', nation: null, style: '"예스냐, 노냐?"', img: '4_yamashita', ready: true, bonusBudget: 8,
       choices: [['germany', 'GER_DEF'], ['germany', 'GER_BLITZ'], ['japan', 'JPN_INF'], ['italy', 'ITA_BERS']] },
     { level: 5, key: 'manstein', name: '에리히 폰 만슈타인', nation: 'germany', style: '"전쟁은 졌다고 생각할 때까지 지는 것이 아니다."', img: '5_manstein', ready: true,
       stug: true, command: true, choices: [['germany', 'GER_DEF'], ['germany', 'GER_BLITZ']] },
@@ -56,7 +56,7 @@
       nation = opts.nation || g.nation || pick(Object.keys(M.NATIONS), rng);
       trait = opts.trait || (!opts.nation && g.trait) || pick(M.NATIONS[nation].traits, rng);
     }
-    const budget = M.budgetOf(mode, nation) + (g.command ? M.COMMAND_BUDGET : 0);
+    const budget = M.budgetOf(mode, nation) + M.extraBudget(g);
     // 무타구치: 보병 위주 대군, 전차 조금, 포병 조금
     const roster = { infantry: 0, tank: 0, artillery: 0 };
     if (trait === 'CHN_WAVE') roster.infantry = budget;
@@ -89,6 +89,7 @@
     if ((g.key === 'macarthur' || g.key === 'yamashita' || g.key === 'manstein') && trait !== 'CHN_WAVE') {
       const r = macarthurPlace(side, nation, trait, roster, cells, rng);
       r.command = !!g.command;
+      r.bonusBudget = g.bonusBudget || 0;
       return r;
     }
     // 포병은 뒤쪽, 나머지는 앞쪽
@@ -119,7 +120,7 @@
         units.push({ type: grant.type, x: c.x, y: c.y, special: true });
       }
     }
-    return { nation, trait, units, cavalry: !!g.cavalry, command: !!g.command };
+    return { nation, trait, units, cavalry: !!g.cavalry, command: !!g.command, bonusBudget: g.bonusBudget || 0 };
   }
 
   // 맥아더 배치: 기지 옆 수비 보병 3, 전차는 양 측면 앞줄, 포병은 뒤 중앙
